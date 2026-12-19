@@ -6,10 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "dev:backend": "npm --prefix backend run dev",
+    "build:backend": "npm --prefix backend run build",
+    "typecheck:backend": "npm --prefix backend run typecheck",
+    "migrate:backend": "npm --prefix backend run migrate"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
+    "lucide-react": "^1.94.0",
     "next": "16.5.3",
     "postcss": "^8.5.35",
     "react": "19.3.1",

@@ -1,36 +1,25 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Finora
 
-## Getting Started
+Implementasi bertahap berdasarkan FSD Finora. **Modul 1: akun dan profil** mencakup registrasi, login, sesi, ubah nama profil dan kata sandi, pencabutan sesi lain setelah kata sandi diganti, serta logout. Dashboard, koneksi bank/e-wallet, serta modul finansial berikutnya belum termasuk pada tahap ini.
 
-First, run the development server:
+## Menjalankan lokal
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Prasyarat: Node.js dan PostgreSQL.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Buat database PostgreSQL bernama `finora`.
+2. Salin `backend/.env.example` menjadi `backend/.env`, lalu sesuaikan `DATABASE_URL` jika perlu.
+3. Dari root, jalankan `npm install` dan `npm --prefix backend install`.
+4. Terapkan skema database: `npm run migrate:backend`.
+5. Jalankan API di terminal pertama: `npm run dev:backend`.
+6. Jalankan frontend di terminal kedua: `npm run dev`.
+7. Buka `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+API lokal menggunakan port 4000; `NEXT_PUBLIC_API_URL` dapat diatur bila API berjalan di alamat berbeda. Endpoint kesehatan: `http://localhost:4000/health`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Struktur
 
-## Learn More
+- `src/app`: frontend Next.js
+- `backend/src`: API Express
+- `backend/schema.sql`: tabel pengguna dan sesi
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Password di-hash dengan bcrypt; cookie sesi `HttpOnly`, token sesi disimpan dalam bentuk hash SHA-256, dan route privat memeriksa pemilik sesi. Sesi aktif dapat ditinjau/dicabut dan aktivitas keamanan tercatat di PostgreSQL. Konfigurasi HTTPS produksi tersedia di `deploy/Caddyfile` dan `deploy/README.md`. Sebelum deployment publik, lengkapi verifikasi email, pemulihan password, kebijakan retensi, serta tinjauan keamanan operasional. Integrasi bank/e-wallet memerlukan provider dan izin resmi yang belum ditetapkan pada FSD.
