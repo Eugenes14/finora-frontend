@@ -6,11 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "dev:backend": "npm --prefix backend run dev",
-    "build:backend": "npm --prefix backend run build",
-    "typecheck:backend": "npm --prefix backend run typecheck",
-    "migrate:backend": "npm --prefix backend run migrate"
+    "lint": "eslint"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",

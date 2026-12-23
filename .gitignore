@@ -2,7 +2,6 @@
 
 # dependencies
 /node_modules
-/backend/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -20,8 +19,6 @@
 
 # production
 /build
-/backend/dist/
-/backend/coverage/
 
 # misc
 .DS_Store

@@ -1,25 +1,19 @@
 # Finora
 
-Implementasi bertahap berdasarkan FSD Finora. **Modul 1: akun dan profil** mencakup registrasi, login, sesi, ubah nama profil dan kata sandi, pencabutan sesi lain setelah kata sandi diganti, serta logout. Dashboard, koneksi bank/e-wallet, serta modul finansial berikutnya belum termasuk pada tahap ini.
+Frontend saja untuk Finora (Modul 1: akun dan profil). Belum ada backend yang berjalan dari repo ini; data akun, sesi, dan aktivitas keamanan disimulasikan di `localStorage` browser sehingga UI bisa dicoba tanpa server API.
 
 ## Menjalankan lokal
 
-Prasyarat: Node.js dan PostgreSQL.
+Prasyarat: Node.js.
 
-1. Buat database PostgreSQL bernama `finora`.
-2. Salin `backend/.env.example` menjadi `backend/.env`, lalu sesuaikan `DATABASE_URL` jika perlu.
-3. Dari root, jalankan `npm install` dan `npm --prefix backend install`.
-4. Terapkan skema database: `npm run migrate:backend`.
-5. Jalankan API di terminal pertama: `npm run dev:backend`.
-6. Jalankan frontend di terminal kedua: `npm run dev`.
-7. Buka `http://localhost:3000`.
+1. Jalankan `npm install`.
+2. Jalankan `npm run dev`.
+3. Buka `http://localhost:3000`.
 
-API lokal menggunakan port 4000; `NEXT_PUBLIC_API_URL` dapat diatur bila API berjalan di alamat berbeda. Endpoint kesehatan: `http://localhost:4000/health`.
+Daftar akun lewat halaman "Buat akun", lalu masuk untuk melihat halaman profil, sesi aktif, dan aktivitas keamanan. Data demo bisa dihapus dengan membersihkan `localStorage` (key `finora-demo-store`).
 
 ## Struktur
 
-- `src/app`: frontend Next.js
-- `backend/src`: API Express
-- `backend/schema.sql`: tabel pengguna dan sesi
+- `src/app`: frontend Next.js (halaman akun & profil)
 
-Password di-hash dengan bcrypt; cookie sesi `HttpOnly`, token sesi disimpan dalam bentuk hash SHA-256, dan route privat memeriksa pemilik sesi. Sesi aktif dapat ditinjau/dicabut dan aktivitas keamanan tercatat di PostgreSQL. Konfigurasi HTTPS produksi tersedia di `deploy/Caddyfile` dan `deploy/README.md`. Sebelum deployment publik, lengkapi verifikasi email, pemulihan password, kebijakan retensi, serta tinjauan keamanan operasional. Integrasi bank/e-wallet memerlukan provider dan izin resmi yang belum ditetapkan pada FSD.
+Simulasi autentikasi di browser ini hanya untuk demo frontend — bukan penyimpanan aman. Saat backend tersedia, ganti pemanggilan di `src/app/page.tsx` dengan API sungguhan.

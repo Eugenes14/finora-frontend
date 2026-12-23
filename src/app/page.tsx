@@ -10,17 +10,144 @@ type ActiveSession = { id: string; device: string; createdAt: string; expiresAt:
 type AuditEvent = { id: string; action: string; createdAt: string };
 type Mode = "login" | "register";
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:4000");
+type StoredUser = User & { password: string };
+type StoredSession = { id: string; userId: string; device: string; createdAt: string; expiresAt: string };
+type StoredEvent = AuditEvent & { userId: string };
+type Store = { users: StoredUser[]; sessions: StoredSession[]; events: StoredEvent[]; currentSessionId: string | null };
 
+const storeKey = "finora-demo-store";
+
+function readStore(): Store {
+  try {
+    return JSON.parse(localStorage.getItem(storeKey) ?? "") as Store;
+  } catch {
+    return { users: [], sessions: [], events: [], currentSessionId: null };
+  }
+}
+
+function deviceName() {
+  const ua = navigator.userAgent;
+  const browser = /Edg/.test(ua) ? "Edge" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Browser";
+  return `${browser} di perangkat ini`;
+}
+
+// shortcut: autentikasi disimulasikan di localStorage dengan kata sandi polos, ganti dengan API saat backend tersedia.
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${apiUrl}${path}`, {
-    ...options,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...options.headers },
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? "Permintaan belum berhasil. Coba lagi.");
-  return body as T;
+  const store = readStore();
+  const method = options.method ?? "GET";
+  const payload = options.body ? (JSON.parse(String(options.body)) as Record<string, string>) : {};
+  const currentSession = store.sessions.find((session) => session.id === store.currentSessionId);
+  const currentUser = store.users.find((user) => user.id === currentSession?.userId);
+  const now = new Date().toISOString();
+  const save = (data: unknown) => {
+    localStorage.setItem(storeKey, JSON.stringify(store));
+    return data as T;
+  };
+  const authUser = () => {
+    if (!currentUser) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+    return currentUser;
+  };
+  const addEvent = (userId: string, action: string) => store.events.push({ id: crypto.randomUUID(), userId, action, createdAt: now });
+  const startSession = (user: StoredUser) => {
+    const session: StoredSession = { id: crypto.randomUUID(), userId: user.id, device: deviceName(), createdAt: now, expiresAt: new Date(Date.now() + 30 * 864e5).toISOString() };
+    store.sessions.push(session);
+    store.currentSessionId = session.id;
+  };
+  const publicUser = (user: StoredUser): User => ({ id: user.id, displayName: user.displayName, email: user.email, createdAt: user.createdAt });
+
+  if (path === "/api/auth/me" && method === "GET") return save({ user: publicUser(authUser()) });
+
+  if (path === "/api/auth/me" && method === "PATCH") {
+    const user = authUser();
+    const displayName = payload.displayName?.trim() ?? "";
+    if (displayName.length < 2 || displayName.length > 80) throw new Error("Nama tampilan harus 2–80 karakter.");
+    user.displayName = displayName;
+    addEvent(user.id, "profile.updated");
+    return save({ user: publicUser(user) });
+  }
+
+  if (path === "/api/auth/sessions" && method === "GET") {
+    const user = authUser();
+    return save({
+      sessions: store.sessions
+        .filter((session) => session.userId === user.id)
+        .map((session) => ({ ...session, isCurrent: session.id === store.currentSessionId })),
+    });
+  }
+
+  if (path === "/api/auth/audit-log" && method === "GET") {
+    const user = authUser();
+    return save({
+      events: store.events
+        .filter((event) => event.userId === user.id)
+        .slice(-20)
+        .reverse()
+        .map(({ id, action, createdAt }) => ({ id, action, createdAt })),
+    });
+  }
+
+  if (path === "/api/auth/register" && method === "POST") {
+    const displayName = payload.displayName?.trim() ?? "";
+    const email = payload.email?.trim().toLowerCase() ?? "";
+    const password = payload.password ?? "";
+    if (displayName.length < 2 || displayName.length > 80) throw new Error("Nama tampilan harus 2–80 karakter.");
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Format email belum sesuai.");
+    if (password.length < 8 || password.length > 72) throw new Error("Kata sandi harus 8–72 karakter.");
+    if (store.users.some((user) => user.email === email)) throw new Error("Email sudah terdaftar. Silakan masuk.");
+    const user: StoredUser = { id: crypto.randomUUID(), displayName, email, password, createdAt: now };
+    store.users.push(user);
+    addEvent(user.id, "auth.registered");
+    startSession(user);
+    return save({ user: publicUser(user) });
+  }
+
+  if (path === "/api/auth/login" && method === "POST") {
+    const email = payload.email?.trim().toLowerCase() ?? "";
+    const user = store.users.find((candidate) => candidate.email === email);
+    if (!user || user.password !== payload.password) {
+      if (user) {
+        addEvent(user.id, "auth.login.failed");
+        localStorage.setItem(storeKey, JSON.stringify(store));
+      }
+      throw new Error("Email atau kata sandi belum sesuai.");
+    }
+    addEvent(user.id, "auth.login.succeeded");
+    startSession(user);
+    return save({ user: publicUser(user) });
+  }
+
+  if (path === "/api/auth/password" && method === "PATCH") {
+    const user = authUser();
+    if (user.password !== payload.currentPassword) throw new Error("Kata sandi saat ini belum sesuai.");
+    const newPassword = payload.newPassword ?? "";
+    if (newPassword.length < 8 || newPassword.length > 72) throw new Error("Kata sandi baru harus 8–72 karakter.");
+    user.password = newPassword;
+    store.sessions = store.sessions.filter((session) => session.userId !== user.id || session.id === currentSession?.id);
+    addEvent(user.id, "auth.password.changed");
+    return save({});
+  }
+
+  if (path === "/api/auth/logout" && method === "POST") {
+    if (currentUser && currentSession) {
+      addEvent(currentUser.id, "auth.logout");
+      store.sessions = store.sessions.filter((session) => session.id !== currentSession.id);
+    }
+    store.currentSessionId = null;
+    return save({});
+  }
+
+  if (path.startsWith("/api/auth/sessions/") && method === "DELETE") {
+    const user = authUser();
+    const sessionId = path.split("/").pop();
+    if (!store.sessions.some((session) => session.id === sessionId && session.userId === user.id)) throw new Error("Sesi tidak ditemukan.");
+    store.sessions = store.sessions.filter((session) => session.id !== sessionId);
+    addEvent(user.id, "auth.session.revoked");
+    const currentRevoked = sessionId === store.currentSessionId;
+    if (currentRevoked) store.currentSessionId = null;
+    return save({ currentRevoked });
+  }
+
+  throw new Error("Fitur ini belum tersedia.");
 }
 
 export default function Home() {
