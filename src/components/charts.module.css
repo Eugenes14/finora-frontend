@@ -34,6 +34,21 @@
   --col: rgba(23, 35, 29, 0.04);
 }
 
+:global(html[data-theme="dark"]) .chartLight {
+  --grid: #26362c;
+  --axis: #a6b4a8;
+  --line: #8fc7a1;
+  --dot: #ef8a63;
+  --fill-start: rgba(143, 199, 161, 0.25);
+  --fill-end: rgba(143, 199, 161, 0);
+  --tooltip-bg: #0f1c15;
+  --tooltip-ink: #eef2e9;
+  --tooltip-sub: #a6b4a8;
+  --income: #6fae86;
+  --expense: #e57852;
+  --col: rgba(255, 255, 255, 0.05);
+}
+
 .svg {
   display: block;
   width: 100%;

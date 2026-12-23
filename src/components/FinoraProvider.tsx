@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useRouter } from "next/navigation";
 import { CheckCircle2, CircleAlert, Info, Wallet } from "lucide-react";
 import { loadFinanceSnapshot, logoutUser, type User } from "@/lib/store";
-import type { Account, SyncLog, Transaction } from "@/lib/finance";
+import type { Account, AppNotification, BillPayment, Budget, RecurringBill, SavingsGoal, SyncLog, Transaction, UserPreferences } from "@/lib/finance";
 import shellStyles from "./shell.module.css";
 import uiStyles from "./ui.module.css";
 
@@ -16,6 +16,12 @@ type FinoraContextValue = {
   accounts: Account[];
   transactions: Transaction[];
   syncLogs: SyncLog[];
+  budgets: Budget[];
+  goals: SavingsGoal[];
+  bills: RecurringBill[];
+  billPayments: BillPayment[];
+  notifications: AppNotification[];
+  preferences: UserPreferences;
   refresh: () => void;
   notify: (message: string, tone?: ToastTone) => void;
   signOut: () => void;
@@ -41,6 +47,7 @@ export function FinoraProvider({ children }: { children: ReactNode }) {
         router.replace("/masuk");
         return;
       }
+      document.documentElement.dataset.theme = loaded.preferences.theme;
       setSnapshot(loaded);
     });
     return () => cancelAnimationFrame(frame);
@@ -59,6 +66,7 @@ export function FinoraProvider({ children }: { children: ReactNode }) {
       router.replace("/masuk");
       return;
     }
+    document.documentElement.dataset.theme = loaded.preferences.theme;
     setSnapshot(loaded);
   }, [router]);
 
@@ -68,6 +76,7 @@ export function FinoraProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     logoutUser();
+    document.documentElement.dataset.theme = "light";
     setSnapshot(null);
     router.replace("/masuk");
   }, [router]);

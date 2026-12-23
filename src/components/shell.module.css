@@ -31,8 +31,16 @@
   overflow-y: auto;
   padding: 26px 16px 18px;
   border-right: 1px solid #0d261c;
-  background: var(--forest);
+  background: #183c2d;
   color: var(--cream);
+}
+
+.sideTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 4px;
 }
 
 .brand {
@@ -44,6 +52,60 @@
   font-size: 21px;
   font-weight: 750;
   letter-spacing: -0.01em;
+}
+
+.sideBell,
+.mobileIconButton {
+  position: relative;
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  color: #c8d6c8;
+  background: rgba(255, 255, 255, 0.05);
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.sideBell:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f4f3e7;
+}
+
+.bellBadge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  place-items: center;
+  border: 2px solid var(--forest);
+  border-radius: 999px;
+  background: var(--coral);
+  color: #fffaf6;
+  font-size: 8px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.mobileIconButton {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text-2);
+}
+
+.mobileIconButton:hover {
+  border-color: var(--line-2);
+  color: var(--forest);
+}
+
+.mobileIconButton .bellBadge {
+  border-color: var(--paper);
+  background: var(--coral-ink);
 }
 
 .brandMark {
@@ -235,6 +297,12 @@
   display: none;
 }
 
+.mobileActions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .mobileBrand {
   display: inline-flex;
   align-items: center;
@@ -242,6 +310,44 @@
   color: var(--ink);
   font-size: 19px;
   font-weight: 750;
+}
+
+.menuList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 11px;
+  border-radius: 10px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 580;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.menuItem svg {
+  color: var(--muted);
+}
+
+.menuItem:hover {
+  background: var(--surface-soft);
+  color: var(--forest);
+}
+
+.menuItemActive {
+  background: var(--sage-soft);
+  color: var(--forest);
+  font-weight: 660;
+}
+
+.menuItemActive svg {
+  color: var(--forest);
 }
 
 .mobileBrandMark {

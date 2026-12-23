@@ -26,7 +26,68 @@
   --danger-soft: #fbe9e6;
   --success: #2f6b4a;
   --success-soft: #e7f1e9;
+  --success-ink: #255d40;
+  --danger-ink: #94362b;
+  --warning-soft: #fbf2e2;
+  --warning-line: #efdeb9;
+  --warning-ink: #7a5611;
+  --warning-strong: #7a5410;
+  --info-soft: #e7eff5;
+  --info-line: #d1e1ec;
+  --info-ink: #2f5a75;
+  --gold-ink: #7a5710;
+  --subtle-bg: #eef1eb;
+  --row-line: #eef1eb;
+  --soft-green-bg: #f4f7ef;
+  --soft-green-hover: #eef3e8;
+  --track: #eef1eb;
   --shadow-soft: 0 14px 34px -30px rgba(23, 35, 29, 0.38);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f1612;
+  --paper-2: #18231c;
+  --surface: #16211b;
+  --surface-soft: #1b2821;
+  --ink: #eef2e9;
+  --text-2: #cfd9cf;
+  --muted: #a6b4a8;
+  --placeholder: #8b9b8e;
+  --line: #27372d;
+  --line-2: #3a4f40;
+  --forest: #21513a;
+  --forest-deep: #0b1711;
+  --forest-2: #2c6a4b;
+  --sage: #8fb29a;
+  --sage-soft: #203528;
+  --cream: #f4f3e7;
+  --lime: #c9d98a;
+  --coral: #e57852;
+  --coral-ink: #f0a184;
+  --coral-soft: #38231c;
+  --gold: #c9a24b;
+  --gold-soft: #332a17;
+  --danger: #f09586;
+  --danger-soft: #3a211d;
+  --success: #8fc7a1;
+  --success-soft: #1c3527;
+  --success-ink: #a6d9b5;
+  --danger-ink: #f4a99d;
+  --warning-soft: #332a17;
+  --warning-line: #5c4a25;
+  --warning-ink: #e9c77d;
+  --warning-strong: #e9c77d;
+  --info-soft: #1b2e3a;
+  --info-line: #2d4a5e;
+  --info-ink: #9fc4dd;
+  --gold-ink: #e2c073;
+  --subtle-bg: #223128;
+  --row-line: #24342a;
+  --soft-green-bg: #1c2c22;
+  --soft-green-hover: #22362a;
+  --track: #223128;
+  --shadow-soft: 0 16px 36px -28px rgba(0, 0, 0, 0.85);
 }
 
 *,
@@ -38,7 +99,7 @@
 html {
   min-height: 100%;
   scroll-behavior: smooth;
-  scrollbar-color: #c9d3c5 var(--paper);
+  scrollbar-color: var(--line-2) var(--paper);
   scrollbar-width: thin;
 }
 
@@ -105,11 +166,11 @@ textarea::placeholder {
 ::-webkit-scrollbar-thumb {
   border: 3px solid var(--paper);
   border-radius: 999px;
-  background: #c9d3c5;
+  background: var(--line-2);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #aebbaa;
+  background: var(--muted);
 }
 
 .num {

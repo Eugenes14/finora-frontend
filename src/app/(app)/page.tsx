@@ -5,17 +5,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowDownRight,
+  ArrowDownToLine,
   ArrowRight,
   ArrowUpRight,
   ChartPie,
   CircleAlert,
+  LayoutGrid,
   Plus,
+  ScanLine,
+  Send,
   Wallet,
 } from "lucide-react";
 import { useFinora } from "@/components/FinoraProvider";
 import { AddTransactionModal, TransactionDetailModal } from "@/components/TransactionModals";
 import { BalanceAreaChart, DonutChart } from "@/components/charts";
-import { CategoryIcon } from "@/components/ui";
+import { CategoryIcon, Modal } from "@/components/ui";
 import ui from "@/components/ui.module.css";
 import styles from "./dashboard.module.css";
 import {
@@ -36,6 +40,7 @@ import {
   sumConnectedBalance,
   totalsInRange,
   type RangeKey,
+  type Transaction,
 } from "@/lib/finance";
 
 function greeting(hour: number): string {
@@ -59,6 +64,7 @@ export default function DashboardPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [donutHover, setDonutHover] = useState<string | null>(null);
+  const [quickModal, setQuickModal] = useState<{ kind: "soon" | "more"; title: string } | null>(null);
 
   const now = new Date();
   const totalBalance = sumConnectedBalance(accounts);
@@ -84,6 +90,8 @@ export default function DashboardPage() {
     [transactions],
   );
   const accountName = (accountId: string | null) => accounts.find((account) => account.id === accountId)?.displayName ?? "Tanpa akun";
+  const accountLabel = (tx: Transaction) =>
+    tx.type === "transfer" ? `${accountName(tx.accountId)} → ${accountName(tx.counterAccountId ?? null)}` : accountName(tx.accountId);
   const firstName = user.displayName.trim().split(/\s+/)[0] || user.displayName;
 
   const segments = breakdown.map((item) => {
@@ -107,6 +115,33 @@ export default function DashboardPage() {
           </button>
         </div>
       </header>
+
+      <div className={styles.quickActions} aria-label="Aksi cepat">
+        <button type="button" className={styles.quickAction} onClick={() => setQuickModal({ kind: "soon", title: "Send" })}>
+          <span className={styles.quickIcon}>
+            <Send size={16} />
+          </span>
+          Send
+        </button>
+        <button type="button" className={styles.quickAction} onClick={() => setQuickModal({ kind: "soon", title: "Top Up" })}>
+          <span className={styles.quickIcon}>
+            <ArrowDownToLine size={16} />
+          </span>
+          Top Up
+        </button>
+        <button type="button" className={styles.quickAction} onClick={() => setQuickModal({ kind: "soon", title: "Scan" })}>
+          <span className={styles.quickIcon}>
+            <ScanLine size={16} />
+          </span>
+          Scan
+        </button>
+        <button type="button" className={styles.quickAction} onClick={() => setQuickModal({ kind: "more", title: "More" })}>
+          <span className={styles.quickIcon}>
+            <LayoutGrid size={16} />
+          </span>
+          More
+        </button>
+      </div>
 
       {attentionAccounts.length > 0 && (
         <Link href="/accounts" className={styles.attention}>
@@ -342,6 +377,7 @@ export default function DashboardPage() {
               {recent.map((tx) => {
                 const meta = CATEGORY_MAP[tx.categoryId];
                 const income = tx.type === "income";
+                const transfer = tx.type === "transfer";
                 return (
                   <li key={tx.id}>
                     <button type="button" className={styles.txRow} onClick={() => setDetailId(tx.id)}>
@@ -351,11 +387,13 @@ export default function DashboardPage() {
                       <span className={styles.txInfo}>
                         <strong>{tx.description}</strong>
                         <span>
-                          {meta.label} · {accountName(tx.accountId)}
+                          {meta.label} · {accountLabel(tx)}
                         </span>
                       </span>
                       <span className={styles.txRight}>
-                        <span className={`${styles.txAmount} ${income ? styles.txIncome : ""} num`}>{formatSignedIDR(income ? tx.amount : -tx.amount)}</span>
+                        <span className={`${styles.txAmount} ${income ? styles.txIncome : transfer ? styles.txTransfer : ""} num`}>
+                          {transfer ? formatIDR(tx.amount) : formatSignedIDR(income ? tx.amount : -tx.amount)}
+                        </span>
                         <span className={styles.txTime}>{formatRelativeTime(tx.occurredAt, now)}</span>
                       </span>
                     </button>
@@ -366,6 +404,48 @@ export default function DashboardPage() {
           )}
         </article>
       </section>
+
+      {quickModal && (
+        <Modal
+          title={quickModal.kind === "more" ? "Menu lainnya" : `Aksi cepat: ${quickModal.title}`}
+          description={
+            quickModal.kind === "more"
+              ? "Buka modul Finora lainnya dari tampilan mobile."
+              : "Pintasan tersedia sebagai entry point; eksekusi perpindahan dana di luar cakupan baseline FSD."
+          }
+          onClose={() => setQuickModal(null)}
+          size="sm"
+        >
+          {quickModal.kind === "more" ? (
+            <nav className={styles.moreList} aria-label="Menu lainnya">
+              {[
+                { href: "/transactions", label: "Transaksi" },
+                { href: "/budgets", label: "Anggaran" },
+                { href: "/goals", label: "Target tabungan" },
+                { href: "/bills", label: "Tagihan berulang" },
+                { href: "/reports", label: "Laporan" },
+                { href: "/accounts", label: "Akun terhubung" },
+                { href: "/notifications", label: "Notifikasi" },
+                { href: "/settings", label: "Pengaturan" },
+              ].map((item) => (
+                <Link key={item.href} href={item.href} className={styles.moreLink} onClick={() => setQuickModal(null)}>
+                  {item.label}
+                  <ArrowRight size={14} />
+                </Link>
+              ))}
+            </nav>
+          ) : (
+            <p className={styles.quickNote}>
+              Fitur <strong>{quickModal.title}</strong> akan dihubungkan ke provider resmi pada tahap integrasi berikutnya. Untuk sementara, kamu tetap bisa mencatat perpindahan saldo antar akun lewat transaksi manual bertipe Transfer.
+            </p>
+          )}
+          <div className={ui.modalActions}>
+            <button type="button" className={`${ui.button} ${ui.secondary}`} onClick={() => setQuickModal(null)}>
+              Tutup
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {showAdd && <AddTransactionModal onClose={() => setShowAdd(false)} />}
       {detailId && <TransactionDetailModal transactionId={detailId} onClose={() => setDetailId(null)} />}

@@ -94,7 +94,7 @@
 }
 
 .secondary:hover:not(:disabled) {
-  border-color: #b9c7b4;
+  border-color: var(--line-2);
   box-shadow: 0 4px 12px -8px rgba(23, 35, 29, 0.25);
 }
 
@@ -110,14 +110,14 @@
 }
 
 .danger {
-  border-color: #ecc4be;
+  border-color: var(--line);
   background: var(--surface);
   color: var(--danger);
 }
 
 .danger:hover:not(:disabled) {
-  border-color: #dba39b;
-  background: #fdf5f3;
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .small {
@@ -142,8 +142,8 @@
 }
 
 .iconButton:hover:not(:disabled) {
-  border-color: #c3d0bf;
-  background: #fbfcf9;
+  border-color: var(--line-2);
+  background: var(--surface-soft);
   color: var(--forest);
 }
 
@@ -224,37 +224,37 @@
 }
 
 .badgeNeutral {
-  border-color: #dfe5dc;
-  background: #eef1eb;
+  border-color: var(--line);
+  background: var(--subtle-bg);
   color: var(--text-2);
 }
 
 .badgeSuccess {
-  border-color: #cfe3d5;
+  border-color: var(--line);
   background: var(--success-soft);
-  color: #255d40;
+  color: var(--success-ink);
 }
 
 .badgeWarning {
-  border-color: #efdeb9;
-  background: #fbf0dc;
-  color: #7a5611;
+  border-color: var(--warning-line);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
 }
 
 .badgeDanger {
-  border-color: #f0cfc9;
+  border-color: var(--line);
   background: var(--danger-soft);
-  color: #94362b;
+  color: var(--danger-ink);
 }
 
 .badgeInfo {
-  border-color: #d1e1ec;
-  background: #e7eff5;
-  color: #2f5a75;
+  border-color: var(--info-line);
+  background: var(--info-soft);
+  color: var(--info-ink);
 }
 
 .badgeCoral {
-  border-color: #f2d2c5;
+  border-color: var(--line);
   background: var(--coral-soft);
   color: var(--coral-ink);
 }
@@ -300,12 +300,12 @@
 
 .input:hover,
 .select:hover {
-  border-color: #bdcbb8;
+  border-color: var(--line-2);
 }
 
 .input:focus,
 .select:focus {
-  border-color: #6e9179;
+  border-color: var(--sage);
   outline: none;
   box-shadow: 0 0 0 3px rgba(99, 131, 111, 0.16);
 }
@@ -363,7 +363,7 @@
 }
 
 .textarea:focus {
-  border-color: #6e9179;
+  border-color: var(--sage);
   outline: none;
   box-shadow: 0 0 0 3px rgba(99, 131, 111, 0.16);
 }

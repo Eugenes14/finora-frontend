@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
+  advanceDueDate,
   balanceTrend,
+  budgetUsage,
   buildReportCsv,
   buildReportPayload,
   cashflowBuckets,
@@ -127,5 +129,54 @@ const csv = buildReportCsv({
 assert.match(csv, /Laporan Keuangan Finora,Desember 2026/);
 assert.match(csv, /Arus kas bersih,2250000/);
 assert.match(csv, /Food & Beverage,2000000,32%/);
+
+// Transfer internal tidak boleh dihitung sebagai pemasukan/pengeluaran, budget, arus kas, atau tren saldo.
+const transferTx = { ...tx(new Date(2026, 11, 15), "expense", 500_000, "food"), type: "transfer", categoryId: "transfer" };
+const withTransfer = [...transactions, transferTx];
+const withTransferTotals = totalsInRange(withTransfer, new Date(2026, 11, 1), now);
+assert.equal(withTransferTotals.income, currentTotals.income);
+assert.equal(withTransferTotals.expense, currentTotals.expense);
+assert.equal(withTransferTotals.net, currentTotals.net);
+const bucketsWithTransfer = cashflowBuckets(withTransfer, "1M", now);
+const bucketsWithoutTransfer = cashflowBuckets(transactions, "1M", now);
+assert.equal(bucketsWithTransfer.reduce((sum, bucket) => sum + bucket.expense, 0), bucketsWithoutTransfer.reduce((sum, bucket) => sum + bucket.expense, 0));
+assert.equal(bucketsWithTransfer.reduce((sum, bucket) => sum + bucket.income, 0), bucketsWithoutTransfer.reduce((sum, bucket) => sum + bucket.income, 0));
+assert.deepEqual(balanceTrend(withTransfer, 12_750_000, "1M", now), balanceTrend(transactions, 12_750_000, "1M", now));
+const reportWithTransfer = buildReportPayload(withTransfer, 12_750_000, new Date(2026, 11, 1), now, now);
+assert.equal(reportWithTransfer.totalIncome, 8_500_000);
+assert.equal(reportWithTransfer.totalExpense, 6_250_000);
+assert.equal(reportWithTransfer.categories.reduce((sum, item) => sum + item.amount, 0), 6_250_000);
+
+// Budget: hanya expense pada periode & kategori yang sesuai; transfer diabaikan.
+const budgetFood = {
+  id: "b1",
+  userId: "u1",
+  name: "Belanja harian",
+  categoryId: "food",
+  amountLimit: 2_500_000,
+  periodStart: new Date(2026, 11, 1).toISOString(),
+  periodEnd: new Date(2026, 11, 31, 23, 59, 59, 999).toISOString(),
+  status: "active",
+  createdAt: now.toISOString(),
+  updatedAt: now.toISOString(),
+};
+const foodUsage = budgetUsage(budgetFood, withTransfer);
+assert.equal(foodUsage.spent, 2_000_000);
+assert.equal(foodUsage.remaining, 500_000);
+assert.equal(foodUsage.percent, 80);
+const totalUsage = budgetUsage({ ...budgetFood, categoryId: null, amountLimit: 6_000_000 }, withTransfer);
+assert.equal(totalUsage.spent, 6_250_000);
+assert.equal(totalUsage.percent > 100, true);
+
+// Frekuensi tagihan berulang: mingguan, bulanan (clamp akhir bulan), tahunan (kabisat).
+const weeklyDue = new Date(advanceDueDate(new Date(2026, 11, 23, 9, 0, 0), "weekly"));
+assert.equal(weeklyDue.getDate(), 30);
+const monthlyDue = new Date(advanceDueDate(new Date(2026, 0, 31, 9, 0, 0), "monthly"));
+assert.equal(monthlyDue.getMonth(), 1);
+assert.equal(monthlyDue.getDate(), 28);
+const yearlyDue = new Date(advanceDueDate(new Date(2028, 1, 29, 9, 0, 0), "yearly"));
+assert.equal(yearlyDue.getFullYear(), 2029);
+assert.equal(yearlyDue.getMonth(), 1);
+assert.equal(yearlyDue.getDate(), 28);
 
 console.log("check-finance: semua asersi lulus");

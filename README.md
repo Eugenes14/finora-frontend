@@ -9,8 +9,9 @@ Prasyarat: Node.js.
 1. Jalankan `npm install`.
 2. Jalankan `npm run dev`.
 3. Buka `http://localhost:3000`.
+4. Masuk dengan akun demo bawaan: email **dev@developer.com**, kata sandi **developer** — akun ini langsung memiliki data contoh (3 akun terhubung, transaksi, dan laporan).
 
-Daftar akun lewat halaman "Buat akun", lalu masuk untuk melihat halaman profil, sesi aktif, dan aktivitas keamanan. Data demo bisa dihapus dengan membersihkan `localStorage` (key `finora-demo-store`).
+Daftar akun baru lewat halaman "Buat akun" bila ingin akun terpisah; akun baru juga otomatis mendapat data contoh. Data demo bisa dihapus dengan membersihkan `localStorage` (key `finora-demo-store`).
 
 ## Struktur
 

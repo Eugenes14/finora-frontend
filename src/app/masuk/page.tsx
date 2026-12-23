@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Check, Eye, EyeOff, Fingerprint, LockKeyhole, Mail, ShieldCheck, Sparkles, UserRound, Wallet, X } from "lucide-react";
-import { getCurrentUser, loginUser, registerUser } from "@/lib/store";
+import { DEMO_ACCOUNT, getCurrentUser, loginUser, registerUser } from "@/lib/store";
 import styles from "./auth.module.css";
 
 type Mode = "login" | "register";
@@ -180,6 +180,9 @@ export default function LoginPage() {
               <ArrowRight size={17} />
             </button>
           </form>
+          <p className={styles.demoHint}>
+            Akun demo siap pakai: <strong>{DEMO_ACCOUNT.email}</strong> · kata sandi <strong>{DEMO_ACCOUNT.password}</strong>
+          </p>
           <div className={styles.trustLine}>
             <ShieldCheck size={16} />
             <span>Mode demo frontend: akun dan data contoh tersimpan di browser ini, tanpa server backend.</span>

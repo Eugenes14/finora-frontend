@@ -1,0 +1,371 @@
+.periodBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+}
+
+.monthNav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.monthLabel {
+  display: flex;
+  min-width: 150px;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.monthCaption {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.monthLabel strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+}
+
+.periodStats {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.periodStats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.periodStats span {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.periodStats strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 660;
+}
+
+.emptyPanel {
+  margin-bottom: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 16px;
+}
+
+.budgetCard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 13px;
+  padding: 18px;
+}
+
+.budgetInactive {
+  background: var(--surface-soft);
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cardIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cardIcon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 11px;
+}
+
+.cardNames {
+  min-width: 0;
+}
+
+.cardNames h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardNames p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.amountsRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.amountLabel {
+  display: block;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 640;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.amountMain {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.amountRight {
+  text-align: right;
+}
+
+.amountLimit {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.progressTrack {
+  position: relative;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--paper-2);
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  transition: width 420ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.progressMark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 80%;
+  width: 1px;
+  background: var(--line-2);
+}
+
+.progressMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.progressMeta strong {
+  color: var(--ink);
+  font-weight: 660;
+}
+
+.overText {
+  color: var(--danger) !important;
+}
+
+.nearText {
+  color: var(--warning-ink) !important;
+}
+
+.underText {
+  color: var(--success) !important;
+}
+
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.periodNote {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.historyPanel {
+  margin-top: 18px;
+  overflow: hidden;
+}
+
+.historyHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 20px 22px 14px;
+}
+
+.historyTitle {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 640;
+}
+
+.historySub {
+  margin: 4px 0 0;
+  max-width: 70ch;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.historyEmpty {
+  margin: 0;
+  padding: 4px 22px 22px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.historyScroll {
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+}
+
+.historyTable {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.historyTable th {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 660;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.historyTable th:first-child,
+.historyTable td:first-child {
+  padding-left: 22px;
+}
+
+.historyTable th:last-child,
+.historyTable td:last-child {
+  padding-right: 22px;
+}
+
+.historyTable td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 10.5px;
+  vertical-align: middle;
+}
+
+.historyTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.historyPeriod {
+  color: var(--muted) !important;
+  white-space: nowrap;
+}
+
+.historyName {
+  color: var(--ink) !important;
+  font-weight: 600;
+}
+
+.right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.twoCols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (max-width: 600px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .twoCols {
+    grid-template-columns: 1fr;
+  }
+
+  .periodBar {
+    padding: 14px;
+  }
+}
+
+:global(html[data-theme="dark"]) .progressFill {
+  filter: brightness(1.45) saturate(1.08);
+}

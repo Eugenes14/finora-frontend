@@ -155,7 +155,7 @@
 }
 
 .txCount {
-  color: #6c7a70;
+  color: var(--muted);
 }
 
 .accountActions {
@@ -260,7 +260,7 @@
 
 .logTable td {
   padding: 10px 16px;
-  border-bottom: 1px solid #eef1eb;
+  border-bottom: 1px solid var(--row-line);
   vertical-align: top;
   color: var(--text-2);
   font-size: 10.5px;
@@ -357,7 +357,7 @@
 }
 
 .providerOption:hover {
-  border-color: #c3d0bf;
+  border-color: var(--line-2);
   background: var(--surface-soft);
 }
 
@@ -494,7 +494,7 @@
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--gold-soft);
-  color: #6f4f10;
+  color: var(--warning-ink);
   font-size: 9.5px;
   line-height: 1.5;
 }

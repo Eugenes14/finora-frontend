@@ -1,0 +1,419 @@
+.summaryPanel {
+  margin-bottom: 16px;
+  padding: 4px 6px;
+}
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.summaryItem {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 16px;
+  border-right: 1px solid var(--line);
+}
+
+.summaryItem:last-child {
+  border-right: 0;
+}
+
+.summaryLabel {
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.summaryValue {
+  color: var(--ink);
+  font-size: clamp(16px, 1.8vw, 21px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.attentionValue {
+  color: var(--coral-ink);
+}
+
+.summarySub {
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.billCard {
+  padding: 16px 18px;
+}
+
+.billMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(150px, 0.8fr) minmax(150px, 0.7fr);
+  gap: 14px;
+  align-items: center;
+}
+
+.billIdentity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.billIcon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 12px;
+}
+
+.billNames {
+  min-width: 0;
+}
+
+.billNames h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.billNames p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.billDue {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.reminderFlag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.amountLabel {
+  display: block;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 640;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.billAmountBlock {
+  text-align: right;
+}
+
+.billAmount {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+}
+
+.dueDate {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.billActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.actionIcon {
+  width: 34px;
+  height: 34px;
+}
+
+.inactivePanel {
+  margin-top: 18px;
+  overflow: hidden;
+  padding: 18px 22px;
+}
+
+.inactiveHead {
+  margin-bottom: 12px;
+}
+
+.inactiveHead h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 640;
+}
+
+.inactiveHead p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.inactiveList {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0 -6px;
+  padding: 0;
+  list-style: none;
+}
+
+.inactiveItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 6px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.billIconSmall {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.inactiveInfo {
+  display: flex;
+  flex: 1;
+  min-width: 170px;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.inactiveInfo strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 620;
+}
+
+.inactiveInfo > span {
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
+.inactiveActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.historyPanel {
+  margin-top: 18px;
+  overflow: hidden;
+  padding: 18px 22px;
+}
+
+.historyEmpty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.paymentList {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paymentItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.paymentDate {
+  flex: 0 0 128px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.paymentInfo {
+  display: flex;
+  flex: 1;
+  min-width: 160px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.paymentInfo strong {
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 620;
+}
+
+.paymentInfo span {
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.paymentAmount {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.twoCols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+
+.checkRow input {
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  accent-color: var(--forest);
+  flex: 0 0 15px;
+}
+
+.checkRow span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.checkRow strong {
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 640;
+}
+
+.checkRow small {
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.payNote {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+  .billMain {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .billIdentity {
+    grid-column: 1 / -1;
+  }
+
+  .billAmountBlock {
+    text-align: left;
+  }
+}
+
+@media (max-width: 760px) {
+  .summaryGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .summaryItem {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .summaryItem:last-child {
+    border-bottom: 0;
+  }
+
+  .billCard {
+    padding: 14px;
+  }
+
+  .inactivePanel,
+  .historyPanel {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .twoCols {
+    grid-template-columns: 1fr;
+  }
+
+  .billMain {
+    grid-template-columns: 1fr;
+  }
+
+  .billDue {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .paymentDate {
+    flex: 0 0 100%;
+  }
+}

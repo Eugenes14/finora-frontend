@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChartPie, Wallet } from "lucide-react";
 import { useFinora } from "@/components/FinoraProvider";
+import { TransactionDetailModal } from "@/components/TransactionModals";
 import { BalanceAreaChart, CashflowBars, DonutChart } from "@/components/charts";
 import { CategoryIcon } from "@/components/ui";
 import ui from "@/components/ui.module.css";
@@ -33,6 +34,7 @@ export default function AnalyticsPage() {
   const [range, setRange] = useState<RangeKey>("1M");
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(null);
   const [hoverCategory, setHoverCategory] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   const now = new Date();
   const period = rangeWindow(range, now);
@@ -316,17 +318,19 @@ export default function AnalyticsPage() {
                 {drillTransactions.slice(0, 5).map((tx) => {
                   const meta = CATEGORY_MAP[tx.categoryId];
                   return (
-                    <li key={tx.id} className={styles.drillItem}>
-                      <span className={styles.drillIcon} style={{ background: meta.soft, color: meta.color }}>
-                        <CategoryIcon categoryId={tx.categoryId} size={15} />
-                      </span>
-                      <span className={styles.drillInfo}>
-                        <strong>{tx.description}</strong>
-                        <span>
-                          {formatDateShort(tx.occurredAt)} · {accountName(tx.accountId)}
+                    <li key={tx.id}>
+                      <button type="button" className={styles.drillItem} onClick={() => setDetailId(tx.id)} aria-label={`Lihat detail transaksi ${tx.description}`}>
+                        <span className={styles.drillIcon} style={{ background: meta.soft, color: meta.color }}>
+                          <CategoryIcon categoryId={tx.categoryId} size={15} />
                         </span>
-                      </span>
-                      <span className={`${styles.drillTxAmount} num`}>{formatSignedIDR(-tx.amount)}</span>
+                        <span className={styles.drillInfo}>
+                          <strong>{tx.description}</strong>
+                          <span>
+                            {formatDateShort(tx.occurredAt)} · {accountName(tx.accountId)}
+                          </span>
+                        </span>
+                        <span className={`${styles.drillTxAmount} num`}>{formatSignedIDR(-tx.amount)}</span>
+                      </button>
                     </li>
                   );
                 })}
@@ -344,6 +348,8 @@ export default function AnalyticsPage() {
           )}
         </article>
       </section>
+
+      {detailId && <TransactionDetailModal transactionId={detailId} onClose={() => setDetailId(null)} />}
     </div>
   );
 }

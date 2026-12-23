@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { ArrowDownRight, ArrowUpRight, CircleAlert, Info } from "lucide-react";
+import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, CircleAlert, Info } from "lucide-react";
 import {
   CATEGORY_MAP,
   EXPENSE_CATEGORIES,
@@ -16,6 +16,7 @@ import {
 } from "@/lib/finance";
 import { addManualTransaction, listTransactionAudits, updateTransaction } from "@/lib/store";
 import { useFinora } from "./FinoraProvider";
+import { Dropdown } from "./Dropdown";
 import { CategoryIcon, Modal } from "./ui";
 import ui from "./ui.module.css";
 import styles from "./transactionModals.module.css";
@@ -34,15 +35,18 @@ export function AddTransactionModal({ onClose }: { onClose: () => void }) {
   const [categoryId, setCategoryId] = useState<CategoryId>("food");
   const [occurredOn, setOccurredOn] = useState(todayValue);
   const [accountId, setAccountId] = useState("");
+  const [toAccountId, setToAccountId] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const connectedAccounts = accounts.filter((account) => account.status === "connected");
-  const categories = type === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+  const categories = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
   function switchType(nextType: TxType) {
     setType(nextType);
-    setCategoryId(nextType === "expense" ? "food" : "salary");
+    setCategoryId(nextType === "income" ? "salary" : "food");
+    setAccountId("");
+    setToAccountId("");
     setError("");
   }
 
@@ -67,16 +71,27 @@ export function AddTransactionModal({ onClose }: { onClose: () => void }) {
       setError("Deskripsi transaksi minimal 2 karakter.");
       return;
     }
+    if (type === "transfer") {
+      if (!accountId || !toAccountId) {
+        setError("Pilih akun sumber dan akun tujuan transfer.");
+        return;
+      }
+      if (accountId === toAccountId) {
+        setError("Akun sumber dan tujuan tidak boleh sama.");
+        return;
+      }
+    }
     const occurredAt = occurredOn === todayValue ? new Date() : new Date(parsedDate.getFullYear(), parsedDate.getMonth(), parsedDate.getDate(), 12, 0, 0);
     setSubmitting(true);
     try {
       addManualTransaction({
         type,
         amount,
-        categoryId,
+        categoryId: type === "transfer" ? "transfer" : categoryId,
         description,
         occurredAt,
-        accountId: accountId || null,
+        accountId: type === "transfer" ? accountId : accountId || null,
+        counterAccountId: type === "transfer" ? toAccountId : null,
       });
       refresh();
       notify("Transaksi manual berhasil dicatat.");
@@ -99,6 +114,10 @@ export function AddTransactionModal({ onClose }: { onClose: () => void }) {
           <button type="button" className={`${styles.typeOption} ${type === "income" ? styles.typeIncomeActive : ""}`} aria-pressed={type === "income"} onClick={() => switchType("income")}>
             <ArrowUpRight size={15} />
             Pemasukan
+          </button>
+          <button type="button" className={`${styles.typeOption} ${type === "transfer" ? styles.typeTransferActive : ""}`} aria-pressed={type === "transfer"} onClick={() => switchType("transfer")}>
+            <ArrowLeftRight size={15} />
+            Transfer
           </button>
         </div>
 
@@ -123,25 +142,26 @@ export function AddTransactionModal({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
-          <div className={ui.field}>
+          <div className={`${ui.field} ${type === "transfer" ? styles.span2 : ""}`}>
             <label className={ui.label} htmlFor="manual-date">
               Tanggal
             </label>
             <input id="manual-date" className={ui.input} type="date" value={occurredOn} max={todayValue} onChange={(event) => setOccurredOn(event.target.value)} required />
           </div>
 
-          <div className={ui.field}>
-            <label className={ui.label} htmlFor="manual-category">
-              Kategori
-            </label>
-            <select id="manual-category" className={ui.select} value={categoryId} onChange={(event) => setCategoryId(event.target.value as CategoryId)}>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          {type !== "transfer" && (
+            <div className={ui.field}>
+              <label className={ui.label} htmlFor="manual-category">
+                Kategori
+              </label>
+              <Dropdown
+                id="manual-category"
+                value={categoryId}
+                options={categories.map((category) => ({ value: category.id, label: category.label }))}
+                onChange={(value) => setCategoryId(value as CategoryId)}
+              />
+            </div>
+          )}
 
           <div className={`${ui.field} ${styles.span2}`}>
             <label className={ui.label} htmlFor="manual-description">
@@ -160,24 +180,52 @@ export function AddTransactionModal({ onClose }: { onClose: () => void }) {
             />
           </div>
 
-          <div className={`${ui.field} ${styles.span2}`}>
-            <label className={ui.label} htmlFor="manual-account">
-              Akun <span className={ui.hint}>(opsional)</span>
-            </label>
-            <select id="manual-account" className={ui.select} value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-              <option value="">Tanpa akun</option>
-              {connectedAccounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.displayName} · {account.providerRef}
-                </option>
-              ))}
-            </select>
-            <span className={ui.hint}>
-              {connectedAccounts.length === 0
-                ? "Belum ada akun terhubung. Transaksi tetap bisa dicatat tanpa akun."
-                : "Jika akun dipilih, saldo akun terhubung ikut disesuaikan."}
-            </span>
-          </div>
+          {type === "transfer" ? (
+            <>
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor="manual-from-account">
+                  Dari akun
+                </label>
+                <Dropdown
+                  id="manual-from-account"
+                  value={accountId}
+                  options={[{ value: "", label: "Pilih akun sumber" }, ...connectedAccounts.map((account) => ({ value: account.id, label: account.displayName + " · " + account.providerRef }))]}
+                  onChange={setAccountId}
+                />
+              </div>
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor="manual-to-account">
+                  Ke akun
+                </label>
+                <Dropdown
+                  id="manual-to-account"
+                  value={toAccountId}
+                  options={[{ value: "", label: "Pilih akun tujuan" }, ...connectedAccounts.filter((account) => account.id !== accountId).map((account) => ({ value: account.id, label: account.displayName + " · " + account.providerRef }))]}
+                  onChange={setToAccountId}
+                />
+              </div>
+              {connectedAccounts.length < 2 && (
+                <p className={`${ui.hint} ${styles.span2}`}>Butuh minimal dua akun terhubung untuk mencatat transfer internal.</p>
+              )}
+            </>
+          ) : (
+            <div className={`${ui.field} ${styles.span2}`}>
+              <label className={ui.label} htmlFor="manual-account">
+                Akun <span className={ui.hint}>(opsional)</span>
+              </label>
+              <Dropdown
+                id="manual-account"
+                value={accountId}
+                options={[{ value: "", label: "Tanpa akun" }, ...connectedAccounts.map((account) => ({ value: account.id, label: account.displayName + " · " + account.providerRef }))]}
+                onChange={setAccountId}
+              />
+              <span className={ui.hint}>
+                {connectedAccounts.length === 0
+                  ? "Belum ada akun terhubung. Transaksi tetap bisa dicatat tanpa akun."
+                  : "Jika akun dipilih, saldo akun terhubung ikut disesuaikan."}
+              </span>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -189,7 +237,9 @@ export function AddTransactionModal({ onClose }: { onClose: () => void }) {
 
         <p className={styles.note}>
           <Info size={13} style={{ display: "inline", verticalAlign: "-2px", marginRight: 5 }} />
-          Transaksi manual bertanda “Manual”, tidak diambil dari provider, dan tidak terpengaruh sinkronisasi.
+          {type === "transfer"
+            ? "Transfer internal memindahkan saldo antar akun terhubung dan tidak dihitung sebagai pemasukan atau pengeluaran."
+            : "Transaksi manual bertanda “Manual”, tidak diambil dari provider, dan tidak terpengaruh sinkronisasi."}
         </p>
 
         <div className={ui.modalActions}>
@@ -219,12 +269,20 @@ export function TransactionDetailModal({ transactionId, onClose }: { transaction
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const categories = useMemo(() => (tx?.type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES), [tx?.type]);
+  const categories = useMemo(() => {
+    if (tx?.type === "income") return INCOME_CATEGORIES;
+    if (tx?.type === "transfer") return [CATEGORY_MAP.transfer];
+    return EXPENSE_CATEGORIES;
+  }, [tx?.type]);
 
   if (!tx) return null;
 
   const meta = CATEGORY_MAP[tx.categoryId];
   const account = tx.accountId ? accounts.find((candidate) => candidate.id === tx.accountId) : null;
+  const counterAccount = tx.counterAccountId ? accounts.find((candidate) => candidate.id === tx.counterAccountId) : null;
+  const accountLabel = counterAccount ? `${account?.displayName ?? "Akun"} → ${counterAccount.displayName}` : account ? `${account.displayName} · ${account.providerRef}` : "Tanpa akun";
+  const typeLabel = tx.type === "income" ? "Pemasukan" : tx.type === "transfer" ? "Transfer internal" : "Pengeluaran";
+  const typeBadge = tx.type === "income" ? ui.badgeSuccess : tx.type === "transfer" ? ui.badgeInfo : ui.badgeCoral;
   const dirty = description.trim() !== tx.description || categoryId !== tx.categoryId;
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -255,7 +313,7 @@ export function TransactionDetailModal({ transactionId, onClose }: { transaction
           <h3 className={styles.detailDesc}>{tx.description}</h3>
           <div className={styles.detailTags}>
             <span className={`${ui.badge} ${ui.badgeNeutral}`}>{meta.label}</span>
-            <span className={`${ui.badge} ${tx.type === "income" ? ui.badgeSuccess : ui.badgeCoral}`}>{tx.type === "income" ? "Pemasukan" : "Pengeluaran"}</span>
+            <span className={`${ui.badge} ${typeBadge}`}>{typeLabel}</span>
             <span className={`${ui.badge} ${ui.badgeInfo}`}>{tx.source === "provider" ? "Sinkronisasi provider" : "Catatan manual"}</span>
             {tx.edited && <span className={`${ui.badge} ${ui.badgeWarning}`}>Dikoreksi</span>}
           </div>
@@ -263,8 +321,8 @@ export function TransactionDetailModal({ transactionId, onClose }: { transaction
       </div>
 
       <div>
-        <p className={`${styles.detailAmount} ${tx.type === "income" ? styles.amountIncome : styles.amountExpense}`}>
-          {tx.type === "income" ? formatSignedIDR(tx.amount) : formatSignedIDR(-tx.amount)}
+        <p className={`${styles.detailAmount} ${tx.type === "income" ? styles.amountIncome : tx.type === "transfer" ? styles.amountTransfer : styles.amountExpense}`}>
+          {tx.type === "income" ? formatSignedIDR(tx.amount) : tx.type === "expense" ? formatSignedIDR(-tx.amount) : formatIDR(tx.amount)}
         </p>
         <p className={styles.detailDate}>{formatDateTime(tx.occurredAt)}</p>
       </div>
@@ -276,11 +334,11 @@ export function TransactionDetailModal({ transactionId, onClose }: { transaction
         </div>
         <div className={styles.metaItem}>
           <dt>Tipe</dt>
-          <dd>{tx.type === "income" ? "Income / pemasukan" : "Expense / pengeluaran"}</dd>
+          <dd>{tx.type === "income" ? "Income / pemasukan" : tx.type === "transfer" ? "Transfer internal antar akun" : "Expense / pengeluaran"}</dd>
         </div>
         <div className={styles.metaItem}>
           <dt>Akun</dt>
-          <dd>{account ? `${account.displayName} · ${account.providerRef}` : "Tanpa akun"}</dd>
+          <dd>{accountLabel}</dd>
         </div>
         <div className={styles.metaItem}>
           <dt>Tanggal transaksi</dt>
@@ -321,13 +379,12 @@ export function TransactionDetailModal({ transactionId, onClose }: { transaction
               <label className={ui.label} htmlFor="edit-category">
                 Kategori
               </label>
-              <select id="edit-category" className={ui.select} value={categoryId} onChange={(event) => setCategoryId(event.target.value as CategoryId)}>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.label}
-                  </option>
-                ))}
-              </select>
+              <Dropdown
+                id="edit-category"
+                value={categoryId}
+                options={categories.map((category) => ({ value: category.id, label: category.label }))}
+                onChange={(value) => setCategoryId(value as CategoryId)}
+              />
             </div>
           </div>
           {error && (

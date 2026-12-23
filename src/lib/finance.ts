@@ -1,9 +1,25 @@
-export type TxType = "income" | "expense";
-export type CategoryId = "food" | "transport" | "shopping" | "others" | "salary" | "freelance" | "income_other";
+export type TxType = "income" | "expense" | "transfer";
+export type CategoryId = "food" | "transport" | "shopping" | "others" | "salary" | "freelance" | "income_other" | "transfer";
 export type ProviderId = "bca" | "mandiri" | "bri" | "bni" | "gopay" | "ovo" | "dana" | "shopeepay";
 export type AccountType = "bank" | "ewallet";
 export type AccountStatus = "pending" | "connected" | "needs_reauth" | "error" | "disconnected";
 export type RangeKey = "1M" | "3M" | "6M" | "1Y";
+export type BudgetStatus = "active" | "inactive";
+export type GoalStatus = "active" | "achieved" | "cancelled";
+export type GoalIcon = "shield" | "plane" | "home" | "car" | "laptop" | "education" | "gift";
+export type BillFrequency = "weekly" | "monthly" | "yearly";
+export type BillStatus = "active" | "inactive" | "archived";
+export type NotificationType = "budget" | "bill" | "goal" | "sync" | "summary";
+export type SummaryFrequency = "off" | "daily" | "weekly" | "monthly";
+export type ThemePreference = "light" | "dark";
+
+export const GOAL_ICON_IDS: GoalIcon[] = ["shield", "plane", "home", "car", "laptop", "education", "gift"];
+export const TIMEZONE_OPTIONS = [
+  { value: "Asia/Jakarta", label: "Asia/Jakarta (WIB · UTC+7)" },
+  { value: "Asia/Makassar", label: "Asia/Makassar (WITA · UTC+8)" },
+  { value: "Asia/Jayapura", label: "Asia/Jayapura (WIT · UTC+9)" },
+];
+export const FREQUENCY_LABELS: Record<BillFrequency, string> = { weekly: "Mingguan", monthly: "Bulanan", yearly: "Tahunan" };
 
 export type CategoryMeta = { id: CategoryId; label: string; type: TxType; color: string; soft: string };
 export type ProviderMeta = { id: ProviderId; name: string; type: AccountType; mark: string; color: string; soft: string };
@@ -37,6 +53,83 @@ export type Transaction = {
   createdAt: string;
   updatedAt: string;
   edited: boolean;
+  counterAccountId?: string | null;
+};
+
+export type Budget = {
+  id: string;
+  userId: string;
+  name: string;
+  categoryId: CategoryId | null;
+  amountLimit: number;
+  periodStart: string;
+  periodEnd: string;
+  status: BudgetStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SavingsGoal = {
+  id: string;
+  userId: string;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  targetDate: string | null;
+  icon: GoalIcon;
+  status: GoalStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RecurringBill = {
+  id: string;
+  userId: string;
+  name: string;
+  amount: number;
+  categoryId: CategoryId;
+  frequency: BillFrequency;
+  nextDueAt: string;
+  accountId: string | null;
+  reminderEnabled: boolean;
+  status: BillStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BillPayment = {
+  id: string;
+  userId: string;
+  billId: string;
+  amount: number;
+  paidAt: string;
+  transactionId: string | null;
+};
+
+export type AppNotification = {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  href: string | null;
+  readAt: string | null;
+  dedupeKey: string;
+  createdAt: string;
+};
+
+export type UserPreferences = {
+  userId: string;
+  currency: "IDR";
+  timezone: string;
+  theme: ThemePreference;
+  notifyBudget: boolean;
+  notifyBills: boolean;
+  notifyGoals: boolean;
+  notifySync: boolean;
+  summaryFrequency: SummaryFrequency;
+  billReminderDays: number;
+  lastCloudSyncAt: string | null;
 };
 
 export type SyncLog = {
@@ -89,6 +182,7 @@ export const CATEGORY_LIST: CategoryMeta[] = [
   { id: "salary", label: "Gaji", type: "income", color: "#2f6b4a", soft: "#e7f1e9" },
   { id: "freelance", label: "Freelance", type: "income", color: "#63836f", soft: "#e9f0e4" },
   { id: "income_other", label: "Pemasukan lain", type: "income", color: "#7b93a0", soft: "#edf2f4" },
+  { id: "transfer", label: "Transfer internal", type: "transfer", color: "#7b93a0", soft: "#edf2f4" },
 ];
 
 export const CATEGORY_MAP = Object.fromEntries(CATEGORY_LIST.map((item) => [item.id, item])) as Record<CategoryId, CategoryMeta>;
@@ -169,32 +263,42 @@ export function percentChange(current: number, previous: number): number | null 
   return ((current - previous) / previous) * 100;
 }
 
+let displayTimezone: string | null = null;
+
+export function setDisplayTimezone(timezone: string | null): void {
+  displayTimezone = timezone && timezone !== "local" ? timezone : null;
+}
+
+function withTimezone(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions {
+  return displayTimezone ? { ...options, timeZone: displayTimezone } : options;
+}
+
 export function toDate(input: string | Date): Date {
   return input instanceof Date ? input : new Date(input);
 }
 
 export function formatDateLong(input: string | Date): string {
-  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(toDate(input));
+  return new Intl.DateTimeFormat("id-ID", withTimezone({ day: "numeric", month: "long", year: "numeric" })).format(toDate(input));
 }
 
 export function formatDateShort(input: string | Date): string {
-  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(toDate(input));
+  return new Intl.DateTimeFormat("id-ID", withTimezone({ day: "numeric", month: "short", year: "numeric" })).format(toDate(input));
 }
 
 export function formatShortDay(input: string | Date): string {
-  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" }).format(toDate(input));
+  return new Intl.DateTimeFormat("id-ID", withTimezone({ day: "numeric", month: "short" })).format(toDate(input));
 }
 
 export function formatMonthYear(input: string | Date): string {
-  return new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(toDate(input));
+  return new Intl.DateTimeFormat("id-ID", withTimezone({ month: "long", year: "numeric" })).format(toDate(input));
 }
 
 export function formatMonthShort(input: string | Date): string {
-  return new Intl.DateTimeFormat("id-ID", { month: "short" }).format(toDate(input));
+  return new Intl.DateTimeFormat("id-ID", withTimezone({ month: "short" })).format(toDate(input));
 }
 
 export function formatTime(input: string | Date): string {
-  return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(toDate(input));
+  return new Intl.DateTimeFormat("id-ID", withTimezone({ hour: "2-digit", minute: "2-digit" })).format(toDate(input));
 }
 
 export function formatDateTime(input: string | Date): string {
@@ -244,7 +348,7 @@ export function totalsInRange(transactions: Transaction[], start: Date, end: Dat
     if (!inWindow(tx.occurredAt, start, end, endExclusive)) continue;
     count += 1;
     if (tx.type === "income") income += tx.amount;
-    else expense += tx.amount;
+    else if (tx.type === "expense") expense += tx.amount;
   }
   return { income, expense, net: income - expense, count };
 }
@@ -337,6 +441,7 @@ export function cashflowBuckets(transactions: Transaction[], range: RangeKey, no
   for (const tx of transactions) {
     const ms = toDate(tx.occurredAt).getTime();
     if (ms < start.getTime() || ms > end.getTime()) continue;
+    if (tx.type === "transfer") continue;
     let index = Math.floor(((ms - start.getTime()) / span) * count);
     if (index >= count) index = count - 1;
     if (index < 0) index = 0;
@@ -353,8 +458,8 @@ export function balanceTrend(transactions: Transaction[], totalBalance: number, 
   const span = end.getTime() - start.getTime();
   const endMs = end.getTime();
   const flows = transactions
-    .map((tx) => ({ ms: toDate(tx.occurredAt).getTime(), net: tx.type === "income" ? tx.amount : -tx.amount }))
-    .filter((item) => item.ms <= endMs);
+    .map((tx) => ({ ms: toDate(tx.occurredAt).getTime(), net: tx.type === "income" ? tx.amount : tx.type === "expense" ? -tx.amount : 0 }))
+    .filter((item) => item.ms <= endMs && item.net !== 0);
   const points: TrendPoint[] = [];
   for (let index = 0; index < pointCount; index += 1) {
     const time = start.getTime() + (span * index) / bucketCount;
@@ -369,13 +474,39 @@ export function sumConnectedBalance(accounts: Account[]): number {
   return accounts.reduce((sum, account) => (account.status === "connected" && account.balance !== null ? sum + account.balance : sum), 0);
 }
 
+export function budgetUsage(budget: Budget, transactions: Transaction[]): { spent: number; remaining: number; percent: number } {
+  const start = toDate(budget.periodStart);
+  const end = toDate(budget.periodEnd);
+  let spent = 0;
+  for (const tx of transactions) {
+    if (tx.type !== "expense" || !inWindow(tx.occurredAt, start, end, false)) continue;
+    if (budget.categoryId && tx.categoryId !== budget.categoryId) continue;
+    spent += tx.amount;
+  }
+  const percent = budget.amountLimit > 0 ? (spent / budget.amountLimit) * 100 : 0;
+  return { spent, remaining: budget.amountLimit - spent, percent };
+}
+
+export function advanceDueDate(dateInput: string | Date, frequency: BillFrequency): string {
+  const date = toDate(dateInput);
+  const day = date.getDate();
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds()] as const;
+  if (frequency === "weekly") return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 7, ...time).toISOString();
+  const years = frequency === "yearly" ? 1 : 0;
+  const monthOffset = frequency === "monthly" ? 1 : 0;
+  const base = new Date(date.getFullYear() + years, date.getMonth() + monthOffset, 1, ...time);
+  const lastDay = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+  base.setDate(Math.min(day, lastDay));
+  return base.toISOString();
+}
+
 export function buildReportPayload(transactions: Transaction[], totalBalance: number, periodStart: Date, periodEnd: Date, now: Date = new Date()): ReportPayload {
   const totals = totalsInRange(transactions, periodStart, periodEnd);
   const categories = expenseBreakdown(transactions, periodStart, periodEnd);
   const span = Math.max(1, periodEnd.getTime() - periodStart.getTime());
   const flows = transactions
-    .map((tx) => ({ ms: toDate(tx.occurredAt).getTime(), net: tx.type === "income" ? tx.amount : -tx.amount }))
-    .filter((item) => item.ms <= now.getTime());
+    .map((tx) => ({ ms: toDate(tx.occurredAt).getTime(), net: tx.type === "income" ? tx.amount : tx.type === "expense" ? -tx.amount : 0 }))
+    .filter((item) => item.ms <= now.getTime() && item.net !== 0);
   const trend: TrendPoint[] = [];
   for (let index = 1; index <= 4; index += 1) {
     const time = periodStart.getTime() + (span * index) / 4;

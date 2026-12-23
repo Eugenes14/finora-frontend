@@ -181,6 +181,17 @@
   font-size: 10px;
   line-height: 1.5;
 }
+.demoHint {
+  margin: 14px 0 0;
+  padding: 9px 11px;
+  border: 1px solid #dfe5dc;
+  border-radius: 6px;
+  background: #eff2eb;
+  color: #4f5e54;
+  font-size: 10px;
+  line-height: 1.55;
+}
+.demoHint strong { color: #1c3c2c; font-weight: 650; }
 .trustLine { margin-top: 15px; }
 .trustLine svg, .securityNote svg { flex: 0 0 auto; color: #63836f; }
 .divider { display: flex; align-items: center; gap: 12px; margin: 23px 0 14px; color: #a0aaa0; font-size: 8px; }
@@ -249,10 +260,9 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  opacity: 0.12;
-  background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px);
-  background-size: 38px 38px;
-  mask-image: linear-gradient(150deg, #000 0%, transparent 76%);
+  opacity: 0.2;
+  background: radial-gradient(120% 90% at 85% 8%, rgba(201, 217, 138, 0.16), transparent 55%);
+  content: "";
 }
 .visualTop, .visualFoot { display: flex; align-items: center; justify-content: space-between; color: #a6b8a8; font-size: 8px; }
 .liveTag { display: flex; align-items: center; gap: 8px; }

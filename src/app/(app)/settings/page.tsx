@@ -1,35 +1,54 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   CheckCircle2,
   CircleAlert,
+  Cloud,
+  Download,
   Fingerprint,
   KeyRound,
   LogOut,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
   UserRound,
   X,
 } from "lucide-react";
 import { useFinora } from "@/components/FinoraProvider";
+import { Dropdown } from "@/components/Dropdown";
 import { Modal, Spinner } from "@/components/ui";
 import ui from "@/components/ui.module.css";
 import styles from "./settings.module.css";
-import { EVENT_LABELS, formatDateLong, formatDateTime } from "@/lib/finance";
 import {
+  EVENT_LABELS,
+  TIMEZONE_OPTIONS,
+  formatDateLong,
+  formatDateTime,
+  formatRelativeTime,
+  type SummaryFrequency,
+  type ThemePreference,
+} from "@/lib/finance";
+import {
+  deleteUserAccount,
+  exportUserData,
   listAuditEvents,
   listSessions,
   reseedDemoData,
   revokeSession,
+  syncCloudNow,
   updatePassword,
+  updatePreferences,
   updateProfile,
   type ActiveSession,
   type AuditEvent,
 } from "@/lib/store";
 
 export default function SettingsPage() {
-  const { user, refresh, notify, signOut } = useFinora();
+  const { user, preferences, refresh, notify, signOut } = useFinora();
   const [displayName, setDisplayName] = useState(user.displayName);
   const [profileError, setProfileError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
@@ -41,12 +60,27 @@ export default function SettingsPage() {
   const [passwordSuccess, setPasswordSuccess] = useState("");
   const [passwordSaving, setPasswordSaving] = useState(false);
 
+  const [timezone, setTimezone] = useState(preferences.timezone);
+  const [theme, setTheme] = useState<ThemePreference>(preferences.theme);
+  const [notifyBudget, setNotifyBudget] = useState(preferences.notifyBudget);
+  const [notifyBills, setNotifyBills] = useState(preferences.notifyBills);
+  const [notifyGoals, setNotifyGoals] = useState(preferences.notifyGoals);
+  const [notifySync, setNotifySync] = useState(preferences.notifySync);
+  const [summaryFrequency, setSummaryFrequency] = useState<SummaryFrequency>(preferences.summaryFrequency);
+  const [billReminderDays, setBillReminderDays] = useState(preferences.billReminderDays);
+  const [prefError, setPrefError] = useState("");
+  const [prefSuccess, setPrefSuccess] = useState("");
+  const [prefSaving, setPrefSaving] = useState(false);
+
+  const [cloudBusy, setCloudBusy] = useState(false);
   const [sessions, setSessions] = useState<ActiveSession[]>([]);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [securityError, setSecurityError] = useState("");
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -57,6 +91,7 @@ export default function SettingsPage() {
   }, []);
 
   const initial = user.displayName.trim().slice(0, 1).toUpperCase() || "F";
+  const now = new Date();
 
   function handleProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,6 +129,65 @@ export default function SettingsPage() {
       setPasswordError(error instanceof Error ? error.message : "Kata sandi belum berhasil diperbarui.");
     } finally {
       setPasswordSaving(false);
+    }
+  }
+
+  function handlePreferences(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPrefError("");
+    setPrefSuccess("");
+    setPrefSaving(true);
+    try {
+      updatePreferences({
+        timezone,
+        theme,
+        notifyBudget,
+        notifyBills,
+        notifyGoals,
+        notifySync,
+        summaryFrequency,
+        billReminderDays: Number(billReminderDays),
+      });
+      refresh();
+      setPrefSuccess("Preferensi berhasil disimpan dan diterapkan.");
+      notify("Preferensi diperbarui.");
+    } catch (error) {
+      setPrefError(error instanceof Error ? error.message : "Preferensi belum berhasil disimpan.");
+    } finally {
+      setPrefSaving(false);
+    }
+  }
+
+  async function handleCloudSync() {
+    if (cloudBusy) return;
+    setCloudBusy(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 550));
+      syncCloudNow();
+      refresh();
+      notify("Data berhasil disimpan dan disinkronkan secara lokal.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Sinkronisasi belum berhasil.", "error");
+    } finally {
+      setCloudBusy(false);
+    }
+  }
+
+  function handleExport() {
+    try {
+      const json = exportUserData();
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `finora-data-${user.email.split("@")[0] || "akun"}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      notify("Data akun berhasil diekspor sebagai JSON.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Data belum berhasil diekspor.", "error");
     }
   }
 
@@ -135,6 +229,20 @@ export default function SettingsPage() {
     }
   }
 
+  async function confirmDelete() {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      deleteUserAccount();
+      setDeleteOpen(false);
+      notify("Akun dan seluruh datanya telah dihapus.", "info");
+      signOut();
+    } catch (error) {
+      setDeleting(false);
+      notify(error instanceof Error ? error.message : "Akun belum berhasil dihapus.", "error");
+    }
+  }
+
   const visibleEvents = events.slice(0, 10);
 
   return (
@@ -144,7 +252,7 @@ export default function SettingsPage() {
           <h1 className={ui.pageTitle}>
             Pengaturan <em>akun.</em>
           </h1>
-          <p className={ui.pageSub}>Kelola profil, keamanan, sesi aktif, dan data demo yang tersimpan di browser ini.</p>
+          <p className={ui.pageSub}>Kelola profil, keamanan, sesi aktif, preferensi tampilan dan notifikasi, cloud sync simulasi, serta data pribadimu.</p>
         </div>
         <div className={ui.pageActions}>
           <button type="button" className={`${ui.button} ${ui.secondary}`} onClick={signOut}>
@@ -204,6 +312,148 @@ export default function SettingsPage() {
                 <button type="submit" className={`${ui.button} ${ui.primary} ${ui.small}`} disabled={profileSaving || displayName.trim() === user.displayName}>
                   {profileSaving ? <Spinner size={13} /> : null}
                   {profileSaving ? "Menyimpan..." : "Simpan perubahan"}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section className={`${ui.panel} ${ui.panelPad}`} aria-labelledby="preferences-title">
+            <div className={styles.sectionHead}>
+              <span className={styles.sectionIcon}>
+                <SlidersHorizontal size={17} />
+              </span>
+              <div>
+                <h2 className={ui.panelTitle} id="preferences-title">
+                  Preferensi
+                </h2>
+                <p className={ui.panelSub}>Mata uang tampilan, zona waktu, tema, dan preferensi notifikasi.</p>
+              </div>
+            </div>
+
+            <form className={styles.form} onSubmit={handlePreferences}>
+              <div className={styles.threeCols}>
+                <div className={ui.field}>
+                  <label className={ui.label} htmlFor="pref-currency">
+                    Mata uang tampilan
+                  </label>
+                  <Dropdown id="pref-currency" value="IDR" disabled options={[{ value: "IDR", label: "IDR — Rupiah Indonesia" }]} onChange={() => {}} ariaDescribedBy="pref-currency-note" />
+                  <span className={ui.hint} id="pref-currency-note">
+                    Default IDR; dukungan multi-currency memerlukan keputusan lanjutan.
+                  </span>
+                </div>
+                <div className={ui.field}>
+                  <label className={ui.label} htmlFor="pref-timezone">
+                    Zona waktu
+                  </label>
+                  <Dropdown
+                    id="pref-timezone"
+                    value={timezone}
+                    options={TIMEZONE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+                    onChange={(value) => { setTimezone(value); setPrefSuccess(""); }}
+                  />
+                </div>
+                <div className={ui.field}>
+                  <label className={ui.label} htmlFor="pref-theme">
+                    Tema
+                  </label>
+                  <Dropdown
+                    id="pref-theme"
+                    value={theme}
+                    options={[
+                      { value: "light", label: "Terang" },
+                      { value: "dark", label: "Gelap" },
+                    ]}
+                    onChange={(value) => { setTheme(value as ThemePreference); setPrefSuccess(""); }}
+                  />
+                </div>
+              </div>
+
+              <fieldset className={styles.toggleFieldset}>
+                <legend className={styles.legend}>Jenis notifikasi in-app</legend>
+                <div className={styles.toggleGrid}>
+                  <label className={styles.toggleRow}>
+                    <input type="checkbox" checked={notifyBudget} onChange={(event) => { setNotifyBudget(event.target.checked); setPrefSuccess(""); }} />
+                    <span>
+                      <strong>Peringatan anggaran</strong>
+                      <small>Pemakaian mencapai 80% dan 100% batas</small>
+                    </span>
+                  </label>
+                  <label className={styles.toggleRow}>
+                    <input type="checkbox" checked={notifyBills} onChange={(event) => { setNotifyBills(event.target.checked); setPrefSuccess(""); }} />
+                    <span>
+                      <strong>Pengingat tagihan</strong>
+                      <small>Mendekati, pada saat, atau lewat jatuh tempo</small>
+                    </span>
+                  </label>
+                  <label className={styles.toggleRow}>
+                    <input type="checkbox" checked={notifyGoals} onChange={(event) => { setNotifyGoals(event.target.checked); setPrefSuccess(""); }} />
+                    <span>
+                      <strong>Milestone target tabungan</strong>
+                      <small>Progres mencapai 25%, 50%, 75%, dan 100%</small>
+                    </span>
+                  </label>
+                  <label className={styles.toggleRow}>
+                    <input type="checkbox" checked={notifySync} onChange={(event) => { setNotifySync(event.target.checked); setPrefSuccess(""); }} />
+                    <span>
+                      <strong>Masalah sinkronisasi akun</strong>
+                      <small>Sinkronisasi gagal atau perlu otorisasi ulang</small>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <div className={styles.twoCols}>
+                <div className={ui.field}>
+                  <label className={ui.label} htmlFor="pref-summary">
+                    Ringkasan berkala (opsional)
+                  </label>
+                  <Dropdown
+                    id="pref-summary"
+                    value={summaryFrequency}
+                    options={[
+                      { value: "off", label: "Nonaktif" },
+                      { value: "daily", label: "Harian" },
+                      { value: "weekly", label: "Mingguan" },
+                      { value: "monthly", label: "Bulanan" },
+                    ]}
+                    onChange={(value) => { setSummaryFrequency(value as SummaryFrequency); setPrefSuccess(""); }}
+                  />
+                  <span className={ui.hint}>Rekap pemasukan, pengeluaran, dan arus kas bersih ke notifikasi in-app.</span>
+                </div>
+                <div className={ui.field}>
+                  <label className={ui.label} htmlFor="pref-reminder-days">
+                    Pengingat tagihan (H- hari)
+                  </label>
+                  <input
+                    id="pref-reminder-days"
+                    className={ui.input}
+                    type="number"
+                    min={1}
+                    max={14}
+                    step={1}
+                    value={billReminderDays}
+                    onChange={(event) => { setBillReminderDays(Number(event.target.value)); setPrefSuccess(""); }}
+                  />
+                  <span className={ui.hint}>1–14 hari sebelum jatuh tempo (default 3 hari).</span>
+                </div>
+              </div>
+
+              {prefError && (
+                <p className={ui.errorText} role="alert">
+                  <CircleAlert size={14} />
+                  {prefError}
+                </p>
+              )}
+              {prefSuccess && (
+                <p className={ui.successText} role="status">
+                  <CheckCircle2 size={14} />
+                  {prefSuccess}
+                </p>
+              )}
+              <div className={styles.formFoot}>
+                <button type="submit" className={`${ui.button} ${ui.primary} ${ui.small}`} disabled={prefSaving}>
+                  {prefSaving ? <Spinner size={13} /> : null}
+                  {prefSaving ? "Menyimpan..." : "Simpan preferensi"}
                 </button>
               </div>
             </form>
@@ -312,6 +562,62 @@ export default function SettingsPage() {
         </div>
 
         <aside className={styles.sideCol}>
+          <section className={`${ui.panel} ${ui.panelPad}`} aria-labelledby="cloud-title">
+            <div className={styles.sectionHead}>
+              <span className={styles.sectionIcon}>
+                <Cloud size={17} />
+              </span>
+              <div>
+                <h2 className={ui.panelTitle} id="cloud-title">
+                  Cloud Sync <span className={styles.simBadge}>SIMULASI</span>
+                </h2>
+                <p className={ui.panelSub}>Status penyimpanan terpusat untuk data akun, transaksi, anggaran, target, tagihan, dan preferensi.</p>
+              </div>
+            </div>
+            <div className={styles.cloudStatus}>
+              <span>Penyimpanan</span>
+              <strong>Browser ini (localStorage)</strong>
+              <span>Terakhir disinkronkan</span>
+              <strong>{preferences.lastCloudSyncAt ? `${formatRelativeTime(preferences.lastCloudSyncAt, now)} · ${formatDateTime(preferences.lastCloudSyncAt)}` : "Belum disinkronkan"}</strong>
+            </div>
+            <button type="button" className={`${ui.button} ${ui.secondary} ${ui.small} ${styles.sideAction}`} onClick={handleCloudSync} disabled={cloudBusy}>
+              {cloudBusy ? <Spinner size={13} /> : <Cloud size={13} />}
+              {cloudBusy ? "Menyinkronkan..." : "Sinkronkan sekarang"}
+            </button>
+            <p className={styles.demoFootnote}>Mode demo frontend: data disimpan lokal di browser ini. Sinkronisasi antarperangkat memerlukan backend terpusat dan belum berjalan di repo ini.</p>
+          </section>
+
+          <section className={`${ui.panel} ${ui.panelPad}`} aria-labelledby="privacy-title">
+            <div className={styles.sectionHead}>
+              <span className={styles.sectionIcon}>
+                <ShieldCheck size={17} />
+              </span>
+              <div>
+                <h2 className={ui.panelTitle} id="privacy-title">
+                  Data &amp; Privasi
+                </h2>
+                <p className={ui.panelSub}>Persetujuan koneksi, ekspor data, penghapusan akun, dan retensi data.</p>
+              </div>
+            </div>
+            <p className={styles.privacyText}>
+              Dengan menghubungkan akun, kamu memberi persetujuan eksplisit agar Finora membaca saldo dan riwayat transaksi melalui kanal resmi provider. Kamu dapat memutus koneksi kapan pun di halaman Akun.
+            </p>
+            <Link href="/accounts" className={`${ui.button} ${ui.secondary} ${ui.small} ${styles.sideAction}`}>
+              Kelola akun terhubung <ArrowRight size={13} />
+            </Link>
+            <div className={styles.privacyActions}>
+              <button type="button" className={`${ui.button} ${ui.secondary} ${ui.small}`} onClick={handleExport}>
+                <Download size={13} />
+                Ekspor data (JSON)
+              </button>
+              <button type="button" className={`${ui.button} ${ui.danger} ${ui.small}`} onClick={() => setDeleteOpen(true)}>
+                <Trash2 size={13} />
+                Hapus akun &amp; data
+              </button>
+            </div>
+            <p className={styles.demoFootnote}>Data disimpan di browser sampai kamu menghapus akun atau membersihkan localStorage. Ekspor mencakup profil, akun, transaksi, perencanaan, laporan, notifikasi, dan preferensi.</p>
+          </section>
+
           <section className={`${ui.panel} ${ui.panelPad}`} aria-labelledby="activity-title">
             <div className={styles.sectionHead}>
               <span className={styles.sectionIcon}>
@@ -343,12 +649,12 @@ export default function SettingsPage() {
             <h2 className={ui.panelTitle} id="demo-title">
               Data demo
             </h2>
-            <p className={ui.panelSub}>Akun, transaksi contoh, laporan, dan sesi disimpan di localStorage browser ini (mode demo frontend tanpa server).</p>
+            <p className={ui.panelSub}>Akun, transaksi contoh, perencanaan, laporan, dan sesi disimpan di localStorage browser ini (mode demo frontend tanpa server).</p>
             <button type="button" className={`${ui.button} ${ui.secondary} ${ui.small} ${styles.resetButton}`} onClick={() => setResetOpen(true)}>
               <RotateCcw size={13} />
               Atur ulang data demo
             </button>
-            <p className={styles.demoFootnote}>Mengatur ulang akan menghapus perubahan data keuangan dan mengembalikan contoh awal; profil dan kata sandi tetap.</p>
+            <p className={styles.demoFootnote}>Mengatur ulang akan menghapus perubahan data keuangan dan mengembalikan contoh awal; profil, preferensi, dan kata sandi tetap.</p>
           </section>
         </aside>
       </div>
@@ -356,12 +662,12 @@ export default function SettingsPage() {
       {resetOpen && (
         <Modal
           title="Atur ulang data demo?"
-          description="Akun, transaksi, riwayat sinkronisasi, koreksi, dan laporan akan dikembalikan ke data contoh awal."
+          description="Akun, transaksi, riwayat sinkronisasi, koreksi, anggaran, target, tagihan, notifikasi, dan laporan akan dikembalikan ke data contoh awal."
           onClose={() => { if (!resetting) setResetOpen(false); }}
           dismissible={!resetting}
           size="sm"
         >
-          <p className={styles.confirmText}>Profil dan kata sandi akun tidak berubah. Tindakan ini tidak dapat dibatalkan.</p>
+          <p className={styles.confirmText}>Profil, preferensi, dan kata sandi akun tidak berubah. Tindakan ini tidak dapat dibatalkan.</p>
           <div className={ui.modalActions}>
             <button type="button" className={`${ui.button} ${ui.secondary}`} onClick={() => setResetOpen(false)} disabled={resetting}>
               Batal
@@ -369,6 +675,29 @@ export default function SettingsPage() {
             <button type="button" className={`${ui.button} ${ui.danger}`} onClick={confirmReset} disabled={resetting}>
               {resetting ? <Spinner size={14} /> : <RotateCcw size={14} />}
               {resetting ? "Mengatur ulang..." : "Atur ulang data"}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {deleteOpen && (
+        <Modal
+          title="Hapus akun dan semua data?"
+          description="Tindakan ini permanen dan tidak dapat dibatalkan."
+          onClose={() => { if (!deleting) setDeleteOpen(false); }}
+          dismissible={!deleting}
+          size="sm"
+        >
+          <p className={styles.confirmText}>
+            Profil, akun terhubung, transaksi, anggaran, target, tagihan, laporan, notifikasi, preferensi, dan sesi milik <strong>{user.email}</strong> akan dihapus dari browser ini. Kamu akan keluar dan tidak bisa masuk kembali dengan akun ini.
+          </p>
+          <div className={ui.modalActions}>
+            <button type="button" className={`${ui.button} ${ui.secondary}`} onClick={() => setDeleteOpen(false)} disabled={deleting}>
+              Batal
+            </button>
+            <button type="button" className={`${ui.button} ${ui.danger}`} onClick={confirmDelete} disabled={deleting}>
+              {deleting ? <Spinner size={14} /> : <Trash2 size={14} />}
+              {deleting ? "Menghapus..." : "Hapus akun permanen"}
             </button>
           </div>
         </Modal>

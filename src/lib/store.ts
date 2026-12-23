@@ -1,19 +1,46 @@
 import {
   CATEGORY_MAP,
+  GOAL_ICON_IDS,
   PROVIDER_MAP,
+  TIMEZONE_OPTIONS,
+  advanceDueDate,
   buildReportPayload,
+  budgetUsage,
+  currentMonthWindow,
+  dateInputValue,
+  formatDateLong,
+  formatDateShort,
+  formatIDR,
+  formatPercent,
+  formatSignedIDR,
   monthKey,
   monthPeriod,
+  parseDateInput,
+  setDisplayTimezone,
   sumConnectedBalance,
+  totalsInRange,
   type Account,
   type AccountType,
+  type AppNotification,
+  type BillFrequency,
+  type BillPayment,
+  type BillStatus,
+  type Budget,
+  type BudgetStatus,
   type CategoryId,
+  type GoalIcon,
+  type GoalStatus,
   type ProviderId,
+  type RecurringBill,
   type Report,
+  type SavingsGoal,
+  type SummaryFrequency,
   type SyncLog,
+  type ThemePreference,
   type Transaction,
   type TransactionAudit,
   type TxType,
+  type UserPreferences,
 } from "./finance";
 
 export type User = { id: string; displayName: string; email: string; createdAt: string };
@@ -34,11 +61,21 @@ type Store = {
   syncLogs: SyncLog[];
   audits: TransactionAudit[];
   reports: Report[];
+  budgets: Budget[];
+  goals: SavingsGoal[];
+  bills: RecurringBill[];
+  billPayments: BillPayment[];
+  notifications: AppNotification[];
+  preferences: UserPreferences[];
   seededUserIds: string[];
+  planningSeededUserIds: string[];
+  demoSeeded: boolean;
 };
 
 const STORE_KEY = "finora-demo-store";
 const DAY_MS = 86_400_000;
+
+export const DEMO_ACCOUNT = { email: "dev@developer.com", password: "developer" } as const;
 
 function uid(prefix: string): string {
   return `${prefix}_${crypto.randomUUID()}`;
@@ -55,7 +92,15 @@ function emptyStore(): Store {
     syncLogs: [],
     audits: [],
     reports: [],
+    budgets: [],
+    goals: [],
+    bills: [],
+    billPayments: [],
+    notifications: [],
+    preferences: [],
     seededUserIds: [],
+    planningSeededUserIds: [],
+    demoSeeded: false,
   };
 }
 
@@ -75,16 +120,47 @@ function readStore(): Store {
         syncLogs: parsed.syncLogs ?? [],
         audits: parsed.audits ?? [],
         reports: parsed.reports ?? [],
+        budgets: parsed.budgets ?? [],
+        goals: parsed.goals ?? [],
+        bills: parsed.bills ?? [],
+        billPayments: parsed.billPayments ?? [],
+        notifications: parsed.notifications ?? [],
+        preferences: parsed.preferences ?? [],
         seededUserIds: parsed.seededUserIds ?? [],
+        planningSeededUserIds: parsed.planningSeededUserIds ?? [],
+        demoSeeded: parsed.demoSeeded ?? false,
       };
     }
   } catch {
     store = emptyStore();
   }
   let dirty = false;
+  if (!store.demoSeeded) {
+    if (!store.users.some((user) => user.email === DEMO_ACCOUNT.email)) {
+      const demoUser: StoredUser = {
+        id: "usr_dev",
+        displayName: "Developer",
+        email: DEMO_ACCOUNT.email,
+        password: DEMO_ACCOUNT.password,
+        createdAt: new Date(2026, 0, 5, 9, 0, 0).toISOString(),
+      };
+      store.users.push(demoUser);
+      seedDemoFinance(store, demoUser.id);
+    }
+    store.demoSeeded = true;
+    dirty = true;
+  }
   for (const user of store.users) {
     if (!store.seededUserIds.includes(user.id)) {
       seedDemoFinance(store, user.id);
+      dirty = true;
+    }
+    if (!store.planningSeededUserIds.includes(user.id)) {
+      seedPlanningData(store, user.id);
+      dirty = true;
+    }
+    if (!store.preferences.some((pref) => pref.userId === user.id)) {
+      ensurePreferences(store, user.id);
       dirty = true;
     }
   }
@@ -171,6 +247,7 @@ export function registerUser(input: { displayName: string; email: string; passwo
   addEvent(store, user.id, "auth.registered", now.toISOString());
   startSession(store, user.id, now);
   seedDemoFinance(store, user.id);
+  seedPlanningData(store, user.id);
   writeStore(store);
   return publicUser(user);
 }
@@ -259,10 +336,26 @@ export function listAuditEvents(): AuditEvent[] {
     .map(({ id, action, createdAt }) => ({ id, action, createdAt }));
 }
 
-export function loadFinanceSnapshot(): { user: User; accounts: Account[]; transactions: Transaction[]; syncLogs: SyncLog[] } | null {
+export type FinanceSnapshot = {
+  user: User;
+  accounts: Account[];
+  transactions: Transaction[];
+  syncLogs: SyncLog[];
+  budgets: Budget[];
+  goals: SavingsGoal[];
+  bills: RecurringBill[];
+  billPayments: BillPayment[];
+  notifications: AppNotification[];
+  preferences: UserPreferences;
+};
+
+export function loadFinanceSnapshot(): FinanceSnapshot | null {
   const store = readStore();
   const context = currentContext(store);
   if (!context) return null;
+  const preferences = ensurePreferences(store, context.user.id);
+  if (evaluateNotifications(store, context.user.id, new Date())) writeStore(store);
+  setDisplayTimezone(preferences.timezone);
   return {
     user: publicUser(context.user),
     accounts: userAccounts(store, context.user.id),
@@ -270,6 +363,16 @@ export function loadFinanceSnapshot(): { user: User; accounts: Account[]; transa
     syncLogs: store.syncLogs
       .filter((log) => log.userId === context.user.id)
       .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()),
+    budgets: store.budgets.filter((budget) => budget.userId === context.user.id),
+    goals: store.goals.filter((goal) => goal.userId === context.user.id),
+    bills: store.bills.filter((bill) => bill.userId === context.user.id),
+    billPayments: store.billPayments
+      .filter((payment) => payment.userId === context.user.id)
+      .sort((a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime()),
+    notifications: store.notifications
+      .filter((notification) => notification.userId === context.user.id)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    preferences,
   };
 }
 
@@ -475,40 +578,53 @@ export function disconnectAccount(accountId: string): Account {
   return account;
 }
 
-export function addManualTransaction(input: {
+type ManualTransactionInput = {
   type: TxType;
   amount: number;
   categoryId: CategoryId;
   description: string;
   occurredAt: Date;
   accountId: string | null;
-}): Transaction {
-  const store = readStore();
-  const { user } = requireContext(store);
-  const now = new Date();
+  counterAccountId?: string | null;
+};
+
+function createManualTxInStore(store: Store, userId: string, input: ManualTransactionInput, now: Date): Transaction {
   const amount = input.amount;
   if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amount)) throw new Error("Nominal harus berupa angka bulat lebih dari 0.");
-  const category = CATEGORY_MAP[input.categoryId];
-  if (!category || category.type !== input.type) throw new Error("Kategori tidak sesuai dengan tipe transaksi.");
   const description = input.description.trim();
   if (description.length < 2) throw new Error("Deskripsi transaksi minimal 2 karakter.");
   if (description.length > 120) throw new Error("Deskripsi transaksi maksimal 120 karakter.");
   const occurred = input.occurredAt;
   if (Number.isNaN(occurred.getTime())) throw new Error("Tanggal transaksi tidak valid.");
   if (occurred.getTime() > now.getTime() + 60_000) throw new Error("Tanggal transaksi tidak boleh di masa depan.");
+
+  const isTransfer = input.type === "transfer";
   let account: Account | null = null;
-  if (input.accountId) {
-    account = findUserAccount(store, user.id, input.accountId);
-    if (account.status !== "connected") throw new Error("Hanya akun terhubung yang dapat dipilih.");
+  let counterAccount: Account | null = null;
+  if (isTransfer) {
+    if (!input.accountId || !input.counterAccountId) throw new Error("Transfer internal memerlukan akun sumber dan akun tujuan.");
+    account = findUserAccount(store, userId, input.accountId);
+    counterAccount = findUserAccount(store, userId, input.counterAccountId);
+    if (account.id === counterAccount.id) throw new Error("Akun sumber dan tujuan tidak boleh sama.");
+    if (account.status !== "connected" || counterAccount.status !== "connected") throw new Error("Hanya akun terhubung yang dapat dipakai untuk transfer.");
+  } else {
+    const category = CATEGORY_MAP[input.categoryId];
+    if (!category || category.type !== input.type) throw new Error("Kategori tidak sesuai dengan tipe transaksi.");
+    if (input.accountId) {
+      account = findUserAccount(store, userId, input.accountId);
+      if (account.status !== "connected") throw new Error("Hanya akun terhubung yang dapat dipilih.");
+    }
   }
+
   const iso = occurred.toISOString();
   const tx: Transaction = {
     id: uid("txn"),
-    userId: user.id,
+    userId,
     accountId: account?.id ?? null,
+    counterAccountId: counterAccount?.id ?? null,
     providerTxnId: null,
     type: input.type,
-    categoryId: input.categoryId,
+    categoryId: isTransfer ? "transfer" : input.categoryId,
     description,
     amount,
     currency: "IDR",
@@ -519,7 +635,21 @@ export function addManualTransaction(input: {
     edited: false,
   };
   store.transactions.push(tx);
-  if (account) account.balance = (account.balance ?? 0) + (input.type === "income" ? amount : -amount);
+  if (isTransfer && account && counterAccount) {
+    account.balance = (account.balance ?? 0) - amount;
+    counterAccount.balance = (counterAccount.balance ?? 0) + amount;
+  } else if (account) {
+    account.balance = (account.balance ?? 0) + (input.type === "income" ? amount : -amount);
+  }
+  return tx;
+}
+
+export function addManualTransaction(input: ManualTransactionInput): Transaction {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const now = new Date();
+  const tx = createManualTxInStore(store, user.id, input, now);
+  evaluateNotifications(store, user.id, now);
   writeStore(store);
   return tx;
 }
@@ -549,6 +679,7 @@ export function updateTransaction(transactionId: string, input: { categoryId: Ca
     changes,
     changedAt: tx.updatedAt,
   });
+  evaluateNotifications(store, user.id, new Date());
   writeStore(store);
   return tx;
 }
@@ -630,9 +761,668 @@ export function reseedDemoData(): void {
   store.syncLogs = store.syncLogs.filter((log) => log.userId !== user.id);
   store.audits = store.audits.filter((audit) => audit.userId !== user.id);
   store.reports = store.reports.filter((report) => report.userId !== user.id);
+  store.budgets = store.budgets.filter((budget) => budget.userId !== user.id);
+  store.goals = store.goals.filter((goal) => goal.userId !== user.id);
+  store.bills = store.bills.filter((bill) => bill.userId !== user.id);
+  store.billPayments = store.billPayments.filter((payment) => payment.userId !== user.id);
+  store.notifications = store.notifications.filter((notification) => notification.userId !== user.id);
   store.seededUserIds = store.seededUserIds.filter((id) => id !== user.id);
+  store.planningSeededUserIds = store.planningSeededUserIds.filter((id) => id !== user.id);
   seedDemoFinance(store, user.id);
+  seedPlanningData(store, user.id);
   writeStore(store);
+}
+
+function defaultPreferences(userId: string): UserPreferences {
+  return {
+    userId,
+    currency: "IDR",
+    timezone: "Asia/Jakarta",
+    theme: "light",
+    notifyBudget: true,
+    notifyBills: true,
+    notifyGoals: true,
+    notifySync: true,
+    summaryFrequency: "off",
+    billReminderDays: 3,
+    lastCloudSyncAt: null,
+  };
+}
+
+function ensurePreferences(store: Store, userId: string): UserPreferences {
+  const existing = store.preferences.find((pref) => pref.userId === userId);
+  if (existing) {
+    const merged = { ...defaultPreferences(userId), ...existing, userId };
+    const index = store.preferences.indexOf(existing);
+    store.preferences[index] = merged;
+    return merged;
+  }
+  const created = defaultPreferences(userId);
+  store.preferences.push(created);
+  return created;
+}
+
+export function updatePreferences(input: Partial<Pick<UserPreferences, "timezone" | "theme" | "notifyBudget" | "notifyBills" | "notifyGoals" | "notifySync" | "summaryFrequency" | "billReminderDays">>): UserPreferences {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const pref = ensurePreferences(store, user.id);
+  if (input.timezone !== undefined) {
+    if (!TIMEZONE_OPTIONS.some((option) => option.value === input.timezone)) throw new Error("Zona waktu tidak valid.");
+    pref.timezone = input.timezone;
+  }
+  if (input.theme !== undefined) {
+    if (input.theme !== "light" && input.theme !== "dark") throw new Error("Tema tidak valid.");
+    pref.theme = input.theme as ThemePreference;
+  }
+  if (input.notifyBudget !== undefined) pref.notifyBudget = Boolean(input.notifyBudget);
+  if (input.notifyBills !== undefined) pref.notifyBills = Boolean(input.notifyBills);
+  if (input.notifyGoals !== undefined) pref.notifyGoals = Boolean(input.notifyGoals);
+  if (input.notifySync !== undefined) pref.notifySync = Boolean(input.notifySync);
+  if (input.summaryFrequency !== undefined) {
+    const allowed: SummaryFrequency[] = ["off", "daily", "weekly", "monthly"];
+    if (!allowed.includes(input.summaryFrequency)) throw new Error("Frekuensi ringkasan tidak valid.");
+    pref.summaryFrequency = input.summaryFrequency;
+  }
+  if (input.billReminderDays !== undefined) {
+    const days = Number(input.billReminderDays);
+    if (!Number.isInteger(days) || days < 1 || days > 14) throw new Error("Pengingat tagihan harus 1–14 hari sebelum jatuh tempo.");
+    pref.billReminderDays = days;
+  }
+  evaluateNotifications(store, user.id, new Date());
+  writeStore(store);
+  setDisplayTimezone(pref.timezone);
+  return pref;
+}
+
+export function syncCloudNow(): string {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const pref = ensurePreferences(store, user.id);
+  const now = new Date().toISOString();
+  pref.lastCloudSyncAt = now;
+  writeStore(store);
+  return now;
+}
+
+export function markNotificationRead(notificationId: string): void {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const notification = store.notifications.find((item) => item.id === notificationId && item.userId === user.id);
+  if (!notification || notification.readAt) return;
+  notification.readAt = new Date().toISOString();
+  writeStore(store);
+}
+
+export function markAllNotificationsRead(): void {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const now = new Date().toISOString();
+  let changed = false;
+  for (const notification of store.notifications) {
+    if (notification.userId === user.id && !notification.readAt) {
+      notification.readAt = now;
+      changed = true;
+    }
+  }
+  if (changed) writeStore(store);
+}
+
+export function exportUserData(): string {
+  const store = readStore();
+  const { user } = requireContext(store);
+  return JSON.stringify(
+    {
+      exportedAt: new Date().toISOString(),
+      profile: publicUser(user),
+      preferences: ensurePreferences(store, user.id),
+      accounts: userAccounts(store, user.id),
+      transactions: userTransactions(store, user.id),
+      budgets: store.budgets.filter((budget) => budget.userId === user.id),
+      goals: store.goals.filter((goal) => goal.userId === user.id),
+      bills: store.bills.filter((bill) => bill.userId === user.id),
+      billPayments: store.billPayments.filter((payment) => payment.userId === user.id),
+      notifications: store.notifications.filter((notification) => notification.userId === user.id),
+      reports: store.reports.filter((report) => report.userId === user.id),
+      transactionAudits: store.audits.filter((audit) => audit.userId === user.id),
+      securityActivity: store.events.filter((event) => event.userId === user.id),
+    },
+    null,
+    2,
+  );
+}
+
+export function deleteUserAccount(): void {
+  const store = readStore();
+  const { user, session } = requireContext(store);
+  const id = user.id;
+  store.accounts = store.accounts.filter((account) => account.userId !== id);
+  store.transactions = store.transactions.filter((tx) => tx.userId !== id);
+  store.syncLogs = store.syncLogs.filter((log) => log.userId !== id);
+  store.audits = store.audits.filter((audit) => audit.userId !== id);
+  store.reports = store.reports.filter((report) => report.userId !== id);
+  store.budgets = store.budgets.filter((budget) => budget.userId !== id);
+  store.goals = store.goals.filter((goal) => goal.userId !== id);
+  store.bills = store.bills.filter((bill) => bill.userId !== id);
+  store.billPayments = store.billPayments.filter((payment) => payment.userId !== id);
+  store.notifications = store.notifications.filter((notification) => notification.userId !== id);
+  store.preferences = store.preferences.filter((pref) => pref.userId !== id);
+  store.events = store.events.filter((event) => event.userId !== id);
+  store.sessions = store.sessions.filter((item) => item.userId !== id);
+  store.seededUserIds = store.seededUserIds.filter((item) => item !== id);
+  store.planningSeededUserIds = store.planningSeededUserIds.filter((item) => item !== id);
+  store.users = store.users.filter((item) => item.id !== id);
+  if (store.currentSessionId === session.id) store.currentSessionId = null;
+  writeStore(store);
+}
+
+function monthBounds(year: number, monthIndex: number): { start: string; end: string; key: string } {
+  const start = new Date(year, monthIndex, 1, 0, 0, 0, 0);
+  const end = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
+  return { start: start.toISOString(), end: end.toISOString(), key: monthKey(start) };
+}
+
+function parseMonthInput(month: string): { year: number; monthIndex: number } {
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!match) throw new Error("Periode anggaran tidak valid.");
+  const year = Number(match[1]);
+  const monthNumber = Number(match[2]);
+  if (monthNumber < 1 || monthNumber > 12) throw new Error("Periode anggaran tidak valid.");
+  return { year, monthIndex: monthNumber - 1 };
+}
+
+function validateBudgetInput(input: { name: string; categoryId: CategoryId | null; amountLimit: number; month: string }) {
+  const name = input.name.trim();
+  if (name.length < 1) throw new Error("Nama anggaran wajib diisi.");
+  if (name.length > 60) throw new Error("Nama anggaran maksimal 60 karakter.");
+  if (!Number.isInteger(input.amountLimit) || input.amountLimit <= 0) throw new Error("Batas anggaran harus angka bulat lebih dari 0.");
+  if (input.categoryId !== null) {
+    const meta = CATEGORY_MAP[input.categoryId];
+    if (!meta || meta.type !== "expense") throw new Error("Kategori anggaran harus kategori pengeluaran.");
+  }
+  const { year, monthIndex } = parseMonthInput(input.month);
+  const bounds = monthBounds(year, monthIndex);
+  return { name, categoryId: input.categoryId, amountLimit: input.amountLimit, month: input.month, periodStart: bounds.start, periodEnd: bounds.end };
+}
+
+export function createBudget(input: { name: string; categoryId: CategoryId | null; amountLimit: number; month: string }): Budget {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const fields = validateBudgetInput(input);
+  const duplicate = store.budgets.some(
+    (budget) => budget.userId === user.id && monthKey(budget.periodStart) === fields.month && (budget.categoryId ?? null) === (fields.categoryId ?? null),
+  );
+  if (duplicate) throw new Error("Anggaran untuk kategori dan periode yang sama sudah ada.");
+  const now = new Date().toISOString();
+  const budget: Budget = {
+    id: uid("bdg"),
+    userId: user.id,
+    name: fields.name,
+    categoryId: fields.categoryId,
+    amountLimit: fields.amountLimit,
+    periodStart: fields.periodStart,
+    periodEnd: fields.periodEnd,
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.budgets.push(budget);
+  evaluateNotifications(store, user.id, new Date());
+  writeStore(store);
+  return budget;
+}
+
+export function updateBudget(budgetId: string, input: { name: string; categoryId: CategoryId | null; amountLimit: number; month: string }): Budget {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const budget = store.budgets.find((item) => item.id === budgetId && item.userId === user.id);
+  if (!budget) throw new Error("Anggaran tidak ditemukan.");
+  const fields = validateBudgetInput(input);
+  const duplicate = store.budgets.some(
+    (item) =>
+      item.userId === user.id &&
+      item.id !== budget.id &&
+      monthKey(item.periodStart) === fields.month &&
+      (item.categoryId ?? null) === (fields.categoryId ?? null),
+  );
+  if (duplicate) throw new Error("Anggaran untuk kategori dan periode yang sama sudah ada.");
+  budget.name = fields.name;
+  budget.categoryId = fields.categoryId;
+  budget.amountLimit = fields.amountLimit;
+  budget.periodStart = fields.periodStart;
+  budget.periodEnd = fields.periodEnd;
+  budget.updatedAt = new Date().toISOString();
+  evaluateNotifications(store, user.id, new Date());
+  writeStore(store);
+  return budget;
+}
+
+export function setBudgetStatus(budgetId: string, status: BudgetStatus): Budget {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const budget = store.budgets.find((item) => item.id === budgetId && item.userId === user.id);
+  if (!budget) throw new Error("Anggaran tidak ditemukan.");
+  budget.status = status;
+  budget.updatedAt = new Date().toISOString();
+  evaluateNotifications(store, user.id, new Date());
+  writeStore(store);
+  return budget;
+}
+
+function validateGoalInput(input: { name: string; targetAmount: number; targetDate: string | null; icon: GoalIcon }, now: Date, existingTargetDate?: string | null) {
+  const name = input.name.trim();
+  if (name.length < 1) throw new Error("Nama target wajib diisi.");
+  if (name.length > 60) throw new Error("Nama target maksimal 60 karakter.");
+  if (!Number.isInteger(input.targetAmount) || input.targetAmount <= 0) throw new Error("Nominal target harus angka bulat lebih dari 0.");
+  if (!GOAL_ICON_IDS.includes(input.icon)) throw new Error("Ikon target tidak valid.");
+  let targetDate: string | null = null;
+  if (input.targetDate) {
+    const sameAsExisting = existingTargetDate && dateInputValue(existingTargetDate) === input.targetDate;
+    if (sameAsExisting && existingTargetDate) {
+      targetDate = existingTargetDate;
+    } else {
+      const parsed = parseDateInput(input.targetDate);
+      if (!parsed) throw new Error("Tanggal target tidak valid.");
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      if (parsed.getTime() < todayStart) throw new Error("Tanggal target tidak boleh lebih awal dari hari ini.");
+      targetDate = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 12, 0, 0).toISOString();
+    }
+  }
+  return { name, targetAmount: input.targetAmount, targetDate, icon: input.icon };
+}
+
+export function createGoal(input: { name: string; targetAmount: number; targetDate: string | null; icon: GoalIcon }): SavingsGoal {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const now = new Date();
+  const fields = validateGoalInput(input, now);
+  const iso = now.toISOString();
+  const goal: SavingsGoal = {
+    id: uid("goal"),
+    userId: user.id,
+    name: fields.name,
+    targetAmount: fields.targetAmount,
+    currentAmount: 0,
+    targetDate: fields.targetDate,
+    icon: fields.icon,
+    status: "active",
+    createdAt: iso,
+    updatedAt: iso,
+  };
+  store.goals.push(goal);
+  evaluateNotifications(store, user.id, now);
+  writeStore(store);
+  return goal;
+}
+
+export function updateGoal(goalId: string, input: { name: string; targetAmount: number; targetDate: string | null; icon: GoalIcon }): SavingsGoal {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const goal = store.goals.find((item) => item.id === goalId && item.userId === user.id);
+  if (!goal) throw new Error("Target tidak ditemukan.");
+  const now = new Date();
+  const fields = validateGoalInput(input, now, goal.targetDate);
+  goal.name = fields.name;
+  goal.targetAmount = fields.targetAmount;
+  goal.targetDate = fields.targetDate;
+  goal.icon = fields.icon;
+  goal.updatedAt = now.toISOString();
+  evaluateNotifications(store, user.id, now);
+  writeStore(store);
+  return goal;
+}
+
+export function addGoalProgress(goalId: string, amount: number): SavingsGoal {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const goal = store.goals.find((item) => item.id === goalId && item.userId === user.id);
+  if (!goal) throw new Error("Target tidak ditemukan.");
+  if (goal.status !== "active") throw new Error("Progres hanya dapat ditambah untuk target yang masih aktif.");
+  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Nominal tabungan harus angka bulat lebih dari 0.");
+  const now = new Date();
+  goal.currentAmount += amount;
+  goal.updatedAt = now.toISOString();
+  evaluateNotifications(store, user.id, now);
+  writeStore(store);
+  return goal;
+}
+
+export function setGoalStatus(goalId: string, status: GoalStatus): SavingsGoal {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const goal = store.goals.find((item) => item.id === goalId && item.userId === user.id);
+  if (!goal) throw new Error("Target tidak ditemukan.");
+  if (status !== "active" && status !== "achieved" && status !== "cancelled") throw new Error("Status target tidak valid.");
+  goal.status = status;
+  goal.updatedAt = new Date().toISOString();
+  evaluateNotifications(store, user.id, new Date());
+  writeStore(store);
+  return goal;
+}
+
+function normalizeBillInput(
+  store: Store,
+  userId: string,
+  input: { name: string; amount: number; categoryId: CategoryId; frequency: BillFrequency; nextDueAt: string; accountId: string | null; reminderEnabled: boolean },
+) {
+  const name = input.name.trim();
+  if (name.length < 1) throw new Error("Nama tagihan wajib diisi.");
+  if (name.length > 60) throw new Error("Nama tagihan maksimal 60 karakter.");
+  if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error("Nominal tagihan harus angka bulat lebih dari 0.");
+  const category = CATEGORY_MAP[input.categoryId];
+  if (!category || category.type !== "expense") throw new Error("Kategori tagihan harus kategori pengeluaran.");
+  if (!["weekly", "monthly", "yearly"].includes(input.frequency)) throw new Error("Frekuensi tagihan tidak valid.");
+  let due: Date;
+  const parsedDate = parseDateInput(input.nextDueAt);
+  if (parsedDate) {
+    due = new Date(parsedDate.getFullYear(), parsedDate.getMonth(), parsedDate.getDate(), 9, 0, 0);
+  } else {
+    const parsedIso = new Date(input.nextDueAt);
+    if (Number.isNaN(parsedIso.getTime())) throw new Error("Tanggal jatuh tempo tidak valid.");
+    due = parsedIso;
+  }
+  if (input.accountId) {
+    const account = findUserAccount(store, userId, input.accountId);
+    if (account.status !== "connected") throw new Error("Akun pembayaran harus akun terhubung.");
+  }
+  return { name, amount: input.amount, categoryId: input.categoryId, frequency: input.frequency, nextDueAt: due.toISOString(), accountId: input.accountId, reminderEnabled: Boolean(input.reminderEnabled) };
+}
+
+export function createBill(input: { name: string; amount: number; categoryId: CategoryId; frequency: BillFrequency; nextDueAt: string; accountId: string | null; reminderEnabled: boolean }): RecurringBill {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const fields = normalizeBillInput(store, user.id, input);
+  const now = new Date();
+  const iso = now.toISOString();
+  const bill: RecurringBill = {
+    id: uid("bill"),
+    userId: user.id,
+    ...fields,
+    status: "active",
+    createdAt: iso,
+    updatedAt: iso,
+  };
+  store.bills.push(bill);
+  evaluateNotifications(store, user.id, now);
+  writeStore(store);
+  return bill;
+}
+
+export function updateBill(
+  billId: string,
+  input: { name: string; amount: number; categoryId: CategoryId; frequency: BillFrequency; nextDueAt: string; accountId: string | null; reminderEnabled: boolean },
+): RecurringBill {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const bill = store.bills.find((item) => item.id === billId && item.userId === user.id);
+  if (!bill) throw new Error("Tagihan tidak ditemukan.");
+  const fields = normalizeBillInput(store, user.id, input);
+  Object.assign(bill, fields);
+  bill.updatedAt = new Date().toISOString();
+  evaluateNotifications(store, user.id, new Date());
+  writeStore(store);
+  return bill;
+}
+
+export function markBillPaid(billId: string, input: { paidOn: string; createTransaction: boolean; accountId: string | null }): { bill: RecurringBill; payment: BillPayment; transaction: Transaction | null } {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const bill = store.bills.find((item) => item.id === billId && item.userId === user.id);
+  if (!bill) throw new Error("Tagihan tidak ditemukan.");
+  if (bill.status !== "active") throw new Error("Tagihan nonaktif atau diarsipkan tidak dapat ditandai dibayar.");
+  const now = new Date();
+  const todayKey = dateInputValue(now);
+  const parsedPaid = parseDateInput(input.paidOn);
+  if (!parsedPaid) throw new Error("Tanggal pembayaran tidak valid.");
+  if (input.paidOn > todayKey) throw new Error("Tanggal pembayaran tidak boleh di masa depan.");
+  const paidDate = input.paidOn === todayKey ? now : new Date(parsedPaid.getFullYear(), parsedPaid.getMonth(), parsedPaid.getDate(), 12, 0, 0);
+  let transaction: Transaction | null = null;
+  if (input.createTransaction) {
+    transaction = createManualTxInStore(
+      store,
+      user.id,
+      {
+        type: "expense",
+        amount: bill.amount,
+        categoryId: bill.categoryId,
+        description: `Tagihan ${bill.name}`,
+        occurredAt: paidDate,
+        accountId: input.accountId ?? bill.accountId ?? null,
+        counterAccountId: null,
+      },
+      now,
+    );
+  }
+  const payment: BillPayment = {
+    id: uid("pay"),
+    userId: user.id,
+    billId: bill.id,
+    amount: bill.amount,
+    paidAt: paidDate.toISOString(),
+    transactionId: transaction?.id ?? null,
+  };
+  store.billPayments.push(payment);
+  bill.nextDueAt = advanceDueDate(bill.nextDueAt, bill.frequency);
+  bill.updatedAt = now.toISOString();
+  evaluateNotifications(store, user.id, now);
+  writeStore(store);
+  return { bill, payment, transaction };
+}
+
+export function skipBillPeriod(billId: string): RecurringBill {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const bill = store.bills.find((item) => item.id === billId && item.userId === user.id);
+  if (!bill) throw new Error("Tagihan tidak ditemukan.");
+  if (bill.status !== "active") throw new Error("Hanya tagihan aktif yang dapat dilewati periodenya.");
+  bill.nextDueAt = advanceDueDate(bill.nextDueAt, bill.frequency);
+  bill.updatedAt = new Date().toISOString();
+  evaluateNotifications(store, user.id, new Date());
+  writeStore(store);
+  return bill;
+}
+
+export function setBillStatus(billId: string, status: BillStatus): RecurringBill {
+  const store = readStore();
+  const { user } = requireContext(store);
+  const bill = store.bills.find((item) => item.id === billId && item.userId === user.id);
+  if (!bill) throw new Error("Tagihan tidak ditemukan.");
+  if (status !== "active" && status !== "inactive" && status !== "archived") throw new Error("Status tagihan tidak valid.");
+  bill.status = status;
+  bill.updatedAt = new Date().toISOString();
+  evaluateNotifications(store, user.id, new Date());
+  writeStore(store);
+  return bill;
+}
+
+function startOfLocalDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function evaluateNotifications(store: Store, userId: string, now: Date): boolean {
+  const pref = ensurePreferences(store, userId);
+  const existing = new Set(store.notifications.filter((item) => item.userId === userId).map((item) => item.dedupeKey));
+  let changed = false;
+  const createdAt = now.toISOString();
+  const push = (item: { type: AppNotification["type"]; title: string; body: string; href: string | null; dedupeKey: string }) => {
+    if (existing.has(item.dedupeKey)) return;
+    existing.add(item.dedupeKey);
+    store.notifications.push({ ...item, id: uid("ntf"), userId, readAt: null, createdAt });
+    changed = true;
+  };
+  const transactions = userTransactions(store, userId);
+
+  if (pref.notifyBudget) {
+    for (const budget of store.budgets.filter((item) => item.userId === userId && item.status === "active")) {
+      if (new Date(budget.periodEnd).getTime() < now.getTime() - 86_400_000) continue;
+      const usage = budgetUsage(budget, transactions);
+      const period = monthKey(budget.periodStart);
+      if (usage.percent >= 100) {
+        const excess = usage.spent - budget.amountLimit;
+        push({
+          type: "budget",
+          title: `Anggaran "${budget.name}" terlampaui`,
+          body: `Pemakaian ${formatPercent(usage.percent)} (${formatIDR(usage.spent)} dari ${formatIDR(budget.amountLimit)}). Kelebihan ${formatIDR(excess)}.`,
+          href: "/budgets",
+          dedupeKey: `budget:${budget.id}:${period}:100`,
+        });
+      } else if (usage.percent >= 80) {
+        push({
+          type: "budget",
+          title: `Anggaran "${budget.name}" hampir penuh`,
+          body: `Pemakaian ${formatPercent(usage.percent)} (${formatIDR(usage.spent)} dari ${formatIDR(budget.amountLimit)}). Sisa batas ${formatIDR(Math.max(0, usage.remaining))}.`,
+          href: "/budgets",
+          dedupeKey: `budget:${budget.id}:${period}:80`,
+        });
+      }
+    }
+  }
+
+  if (pref.notifyBills) {
+    const todayStart = startOfLocalDay(now).getTime();
+    const leadMs = pref.billReminderDays * 86_400_000;
+    for (const bill of store.bills.filter((item) => item.userId === userId && item.status === "active" && item.reminderEnabled)) {
+      const dueDay = startOfLocalDay(new Date(bill.nextDueAt)).getTime();
+      const dueKey = dateInputValue(bill.nextDueAt);
+      let title: string;
+      let timing: string;
+      if (dueDay < todayStart) {
+        title = `Tagihan "${bill.name}" lewat jatuh tempo`;
+        timing = `sudah jatuh tempo pada ${formatDateLong(bill.nextDueAt)}`;
+      } else if (dueDay === todayStart) {
+        title = `Tagihan "${bill.name}" jatuh tempo hari ini`;
+        timing = `jatuh tempo hari ini, ${formatDateLong(bill.nextDueAt)}`;
+      } else if (dueDay <= todayStart + leadMs) {
+        const days = Math.round((dueDay - todayStart) / 86_400_000);
+        title = `Tagihan "${bill.name}" mendekati jatuh tempo`;
+        timing = `jatuh tempo dalam ${days} hari (${formatDateLong(bill.nextDueAt)})`;
+      } else {
+        continue;
+      }
+      push({
+        type: "bill",
+        title,
+        body: `Estimasi ${formatIDR(bill.amount)} · ${timing}. Tandai dibayar setelah pembayaran dilakukan.`,
+        href: "/bills",
+        dedupeKey: `bill:${bill.id}:${dueKey}`,
+      });
+    }
+  }
+
+  if (pref.notifyGoals) {
+    for (const goal of store.goals.filter((item) => item.userId === userId && item.status === "active")) {
+      const percent = goal.targetAmount > 0 ? Math.min(100, (goal.currentAmount / goal.targetAmount) * 100) : 0;
+      const remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
+      for (const milestone of [25, 50, 75, 100]) {
+        if (percent < milestone) continue;
+        push({
+          type: "goal",
+          title: milestone === 100 ? `Target "${goal.name}" mencapai 100%` : `Target "${goal.name}" mencapai ${milestone}%`,
+          body: `Progres ${formatPercent(percent)} (${formatIDR(goal.currentAmount)} dari ${formatIDR(goal.targetAmount)}). Selisih menuju target ${formatIDR(remaining)}.`,
+          href: "/goals",
+          dedupeKey: `goal:${goal.id}:${milestone}`,
+        });
+      }
+    }
+  }
+
+  if (pref.notifySync) {
+    for (const account of userAccounts(store, userId)) {
+      if (account.status !== "error" && account.status !== "needs_reauth") continue;
+      const isExpired = account.status === "needs_reauth";
+      push({
+        type: "sync",
+        title: isExpired ? `Akun "${account.displayName}" perlu diotorisasi ulang` : `Sinkronisasi akun "${account.displayName}" gagal`,
+        body: `${PROVIDER_MAP[account.provider].name} ${isExpired ? "memerlukan otorisasi ulang agar sinkronisasi bisa berjalan lagi" : "tidak merespons saat sinkronisasi terakhir"}. Data terakhir mungkin belum terbaru; buka halaman Akun untuk mencoba lagi.`,
+        href: "/accounts",
+        dedupeKey: `sync:${account.id}:${account.status}:${account.lastSyncedAt ?? account.connectedAt}`,
+      });
+    }
+  }
+
+  if (pref.summaryFrequency !== "off") {
+    let start: Date;
+    const end = now;
+    let key: string;
+    let label: string;
+    if (pref.summaryFrequency === "daily") {
+      start = startOfLocalDay(now);
+      key = `summary:daily:${dateInputValue(now)}`;
+      label = `hari ini (${formatDateLong(now)})`;
+    } else if (pref.summaryFrequency === "weekly") {
+      const dayOffset = (now.getDay() + 6) % 7;
+      start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset, 0, 0, 0, 0);
+      key = `summary:weekly:${dateInputValue(start)}`;
+      label = `minggu ini (${formatDateShort(start)} – ${formatDateShort(now)})`;
+    } else {
+      start = currentMonthWindow(now).start;
+      key = `summary:monthly:${monthKey(now)}`;
+      label = `bulan ${formatDateLong(start).replace(/^\d+\s/, "")}`;
+    }
+    const totals = totalsInRange(transactions, start, end);
+    push({
+      type: "summary",
+      title: `Ringkasan ${pref.summaryFrequency === "daily" ? "harian" : pref.summaryFrequency === "weekly" ? "mingguan" : "bulanan"}`,
+      body: `Rekap ${label}: pemasukan ${formatIDR(totals.income)}, pengeluaran ${formatIDR(totals.expense)}, arus kas bersih ${formatSignedIDR(totals.net)}.`,
+      href: "/analytics",
+      dedupeKey: key,
+    });
+  }
+
+  return changed;
+}
+
+function seedPlanningData(store: Store, userId: string): void {
+  const now = new Date();
+  const iso = now.toISOString();
+  const currentBounds = monthBounds(now.getFullYear(), now.getMonth());
+  const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevBounds = monthBounds(prevDate.getFullYear(), prevDate.getMonth());
+
+  const budgets: Budget[] = [
+    { id: uid("bdg"), userId, name: "Belanja harian", categoryId: "food", amountLimit: 2_500_000, periodStart: currentBounds.start, periodEnd: currentBounds.end, status: "active", createdAt: iso, updatedAt: iso },
+    { id: uid("bdg"), userId, name: "Transportasi", categoryId: "transport", amountLimit: 2_000_000, periodStart: currentBounds.start, periodEnd: currentBounds.end, status: "active", createdAt: iso, updatedAt: iso },
+    { id: uid("bdg"), userId, name: "Belanja online", categoryId: "shopping", amountLimit: 1_500_000, periodStart: currentBounds.start, periodEnd: currentBounds.end, status: "active", createdAt: iso, updatedAt: iso },
+    { id: uid("bdg"), userId, name: "Anggaran bulanan", categoryId: null, amountLimit: 6_000_000, periodStart: currentBounds.start, periodEnd: currentBounds.end, status: "active", createdAt: iso, updatedAt: iso },
+    { id: uid("bdg"), userId, name: "Anggaran bulanan", categoryId: null, amountLimit: 6_500_000, periodStart: prevBounds.start, periodEnd: prevBounds.end, status: "inactive", createdAt: iso, updatedAt: iso },
+    { id: uid("bdg"), userId, name: "Belanja harian", categoryId: "food", amountLimit: 2_000_000, periodStart: prevBounds.start, periodEnd: prevBounds.end, status: "inactive", createdAt: iso, updatedAt: iso },
+    { id: uid("bdg"), userId, name: "Belanja online", categoryId: "shopping", amountLimit: 2_000_000, periodStart: prevBounds.start, periodEnd: prevBounds.end, status: "inactive", createdAt: iso, updatedAt: iso },
+  ];
+  store.budgets.push(...budgets);
+
+  const goals: SavingsGoal[] = [
+    { id: uid("goal"), userId, name: "Dana darurat", targetAmount: 10_000_000, currentAmount: 4_200_000, targetDate: new Date(now.getTime() + 180 * 86_400_000).toISOString(), icon: "shield", status: "active", createdAt: new Date(now.getTime() - 90 * 86_400_000).toISOString(), updatedAt: new Date(now.getTime() - 5 * 86_400_000).toISOString() },
+    { id: uid("goal"), userId, name: "Liburan akhir tahun", targetAmount: 5_000_000, currentAmount: 3_100_000, targetDate: new Date(now.getTime() + 150 * 86_400_000).toISOString(), icon: "plane", status: "active", createdAt: new Date(now.getTime() - 60 * 86_400_000).toISOString(), updatedAt: new Date(now.getTime() - 12 * 86_400_000).toISOString() },
+    { id: uid("goal"), userId, name: "Laptop baru", targetAmount: 12_000_000, currentAmount: 2_400_000, targetDate: new Date(now.getTime() + 240 * 86_400_000).toISOString(), icon: "laptop", status: "active", createdAt: new Date(now.getTime() - 30 * 86_400_000).toISOString(), updatedAt: new Date(now.getTime() - 3 * 86_400_000).toISOString() },
+    { id: uid("goal"), userId, name: "Dana kesehatan", targetAmount: 2_000_000, currentAmount: 2_000_000, targetDate: null, icon: "gift", status: "achieved", createdAt: new Date(now.getTime() - 300 * 86_400_000).toISOString(), updatedAt: new Date(now.getTime() - 45 * 86_400_000).toISOString() },
+    { id: uid("goal"), userId, name: "Renovasi kamar", targetAmount: 4_000_000, currentAmount: 1_000_000, targetDate: new Date(now.getTime() + 120 * 86_400_000).toISOString(), icon: "home", status: "cancelled", createdAt: new Date(now.getTime() - 120 * 86_400_000).toISOString(), updatedAt: new Date(now.getTime() - 20 * 86_400_000).toISOString() },
+  ];
+  store.goals.push(...goals);
+
+  const bcaId = store.accounts.find((account) => account.userId === userId && account.provider === "bca")?.id ?? null;
+  const mandiriId = store.accounts.find((account) => account.userId === userId && account.provider === "mandiri")?.id ?? null;
+  const dateFromToday = (days: number, hour = 9) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour, 0, 0).toISOString();
+  const bills: RecurringBill[] = [
+    { id: uid("bill"), userId, name: "Internet rumah", amount: 300_000, categoryId: "others", frequency: "monthly", nextDueAt: dateFromToday(2), accountId: mandiriId, reminderEnabled: true, status: "active", createdAt: iso, updatedAt: iso },
+    { id: uid("bill"), userId, name: "Tagihan listrik PLN", amount: 550_000, categoryId: "others", frequency: "monthly", nextDueAt: dateFromToday(6), accountId: mandiriId, reminderEnabled: true, status: "active", createdAt: iso, updatedAt: iso },
+    { id: uid("bill"), userId, name: "Langganan streaming", amount: 79_000, categoryId: "others", frequency: "monthly", nextDueAt: dateFromToday(13), accountId: bcaId, reminderEnabled: true, status: "active", createdAt: iso, updatedAt: iso },
+    { id: uid("bill"), userId, name: "Asuransi kesehatan", amount: 400_000, categoryId: "others", frequency: "monthly", nextDueAt: dateFromToday(-1), accountId: bcaId, reminderEnabled: true, status: "active", createdAt: iso, updatedAt: iso },
+    { id: uid("bill"), userId, name: "Iuran kebersihan", amount: 50_000, categoryId: "others", frequency: "monthly", nextDueAt: dateFromToday(9), accountId: null, reminderEnabled: true, status: "inactive", createdAt: iso, updatedAt: iso },
+    { id: uid("bill"), userId, name: "Majalah digital", amount: 30_000, categoryId: "others", frequency: "monthly", nextDueAt: dateFromToday(20), accountId: bcaId, reminderEnabled: false, status: "archived", createdAt: iso, updatedAt: iso },
+  ];
+  store.bills.push(...bills);
+  const internetBill = bills[0];
+  store.billPayments.push({
+    id: uid("pay"),
+    userId,
+    billId: internetBill.id,
+    amount: internetBill.amount,
+    paidAt: new Date(now.getFullYear(), now.getMonth() - 1, 20, 10, 5, 0).toISOString(),
+    transactionId: null,
+  });
+
+  if (!store.planningSeededUserIds.includes(userId)) store.planningSeededUserIds.push(userId);
+  ensurePreferences(store, userId);
+  evaluateNotifications(store, userId, now);
 }
 
 function monthDate(now: Date, offsetMonths: number, day: number, hour = 10, minute = 0, seq = 0): Date {

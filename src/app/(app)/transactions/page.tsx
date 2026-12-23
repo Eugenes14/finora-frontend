@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, RotateCcw, Search, SearchX } from "lucide-react";
 import { useFinora } from "@/components/FinoraProvider";
 import { AddTransactionModal, TransactionDetailModal } from "@/components/TransactionModals";
+import { Dropdown } from "@/components/Dropdown";
 import { CategoryIcon } from "@/components/ui";
 import ui from "@/components/ui.module.css";
 import styles from "./transactions.module.css";
@@ -14,6 +15,7 @@ import {
   INCOME_CATEGORIES,
   dateInputValue,
   formatDateShort,
+  formatIDR,
   formatSignedIDR,
   formatTime,
   type Transaction,
@@ -51,6 +53,9 @@ export default function TransactionsPage() {
 
   const accountById = useMemo(() => new Map(accounts.map((account) => [account.id, account])), [accounts]);
   const accountName = (accountId: string | null) => (accountId ? accountById.get(accountId)?.displayName ?? "Akun tidak ditemukan" : "Tanpa akun");
+  const accountLabel = (tx: Transaction) =>
+    tx.type === "transfer" ? `${accountName(tx.accountId)} → ${accountName(tx.counterAccountId ?? null)}` : accountName(tx.accountId);
+  const dateRangeInvalid = Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
   const activeFilters =
     (query.trim() ? 1 : 0) +
@@ -69,14 +74,14 @@ export default function TransactionsPage() {
     return [...transactions]
       .filter((tx) => {
         const meta = CATEGORY_MAP[tx.categoryId];
-        const accountLabel = tx.accountId ? accountById.get(tx.accountId)?.displayName ?? "" : "tanpa akun";
+        const accountLabelText = tx.type === "transfer" ? `${tx.accountId ? accountById.get(tx.accountId)?.displayName ?? "" : "tanpa akun"} transfer ${tx.counterAccountId ? accountById.get(tx.counterAccountId)?.displayName ?? "" : "tanpa akun"}` : tx.accountId ? accountById.get(tx.accountId)?.displayName ?? "" : "tanpa akun";
         if (search) {
-          const haystack = `${tx.description} ${meta.label} ${accountLabel} ${tx.source === "manual" ? "manual" : "provider"}`.toLowerCase();
+          const haystack = `${tx.description} ${meta.label} ${accountLabelText} ${tx.source === "manual" ? "manual" : "provider"}`.toLowerCase();
           if (!haystack.includes(search)) return false;
         }
         if (typeFilter !== "all" && tx.type !== typeFilter) return false;
         if (accountFilter === "none" && tx.accountId !== null) return false;
-        if (accountFilter !== "all" && accountFilter !== "none" && tx.accountId !== accountFilter) return false;
+        if (accountFilter !== "all" && accountFilter !== "none" && tx.accountId !== accountFilter && tx.counterAccountId !== accountFilter) return false;
         if (categoryFilter !== "all" && tx.categoryId !== categoryFilter) return false;
         const txDate = dateInputValue(tx.occurredAt);
         if (dateFrom && txDate < dateFrom) return false;
@@ -152,47 +157,48 @@ export default function TransactionsPage() {
             <label className={styles.filterLabel} htmlFor="tx-type">
               Tipe
             </label>
-            <select id="tx-type" className={ui.select} value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value as TypeFilter); setPage(1); }}>
-              <option value="all">Semua tipe</option>
-              <option value="income">Pemasukan</option>
-              <option value="expense">Pengeluaran</option>
-            </select>
+            <Dropdown
+              id="tx-type"
+              value={typeFilter}
+              options={[
+                { value: "all", label: "Semua tipe" },
+                { value: "income", label: "Pemasukan" },
+                { value: "expense", label: "Pengeluaran" },
+                { value: "transfer", label: "Transfer" },
+              ]}
+              onChange={(value) => { setTypeFilter(value as TypeFilter); setPage(1); }}
+            />
           </div>
           <div className={styles.filterField}>
             <label className={styles.filterLabel} htmlFor="tx-account">
               Akun
             </label>
-            <select id="tx-account" className={ui.select} value={accountFilter} onChange={(event) => { setAccountFilter(event.target.value); setPage(1); }}>
-              <option value="all">Semua akun</option>
-              <option value="none">Tanpa akun</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.displayName}
-                </option>
-              ))}
-            </select>
+            <Dropdown
+              id="tx-account"
+              value={accountFilter}
+              options={[
+                { value: "all", label: "Semua akun" },
+                { value: "none", label: "Tanpa akun" },
+                ...accounts.map((account) => ({ value: account.id, label: account.displayName })),
+              ]}
+              onChange={(value) => { setAccountFilter(value); setPage(1); }}
+            />
           </div>
           <div className={styles.filterField}>
             <label className={styles.filterLabel} htmlFor="tx-category">
               Kategori
             </label>
-            <select id="tx-category" className={ui.select} value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }}>
-              <option value="all">Semua kategori</option>
-              <optgroup label="Pengeluaran">
-                {EXPENSE_CATEGORIES.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.label}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Pemasukan">
-                {INCOME_CATEGORIES.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.label}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
+            <Dropdown
+              id="tx-category"
+              value={categoryFilter}
+              options={[
+                { value: "all", label: "Semua kategori" },
+                ...EXPENSE_CATEGORIES.map((category) => ({ value: category.id, label: category.label, group: "Pengeluaran" })),
+                ...INCOME_CATEGORIES.map((category) => ({ value: category.id, label: category.label, group: "Pemasukan" })),
+                { value: "transfer", label: "Transfer internal", group: "Transfer" },
+              ]}
+              onChange={(value) => { setCategoryFilter(value); setPage(1); }}
+            />
           </div>
         </div>
 
@@ -234,6 +240,11 @@ export default function TransactionsPage() {
             </button>
           </div>
         </div>
+        {dateRangeInvalid && (
+          <p className={styles.filterWarning} role="alert">
+            Tanggal mulai melebihi tanggal akhir, sehingga tidak ada transaksi yang bisa cocok. Perbaiki rentang tanggal atau tekan Reset.
+          </p>
+        )}
       </section>
 
       <section className={ui.panel} aria-label="Daftar transaksi">
@@ -315,15 +326,19 @@ export default function TransactionsPage() {
                             {meta.label}
                           </span>
                         </td>
-                        <td className={styles.accountCell}>{accountName(tx.accountId)}</td>
+                        <td className={styles.accountCell}>{accountLabel(tx)}</td>
                         <td>
-                          <span className={`${ui.badge} ${income ? ui.badgeSuccess : ui.badgeCoral}`}>{income ? "Pemasukan" : "Pengeluaran"}</span>
+                          <span className={`${ui.badge} ${income ? ui.badgeSuccess : tx.type === "transfer" ? ui.badgeInfo : ui.badgeCoral}`}>
+                            {income ? "Pemasukan" : tx.type === "transfer" ? "Transfer" : "Pengeluaran"}
+                          </span>
                         </td>
                         <td className={styles.dateCell}>
                           <span>{formatDateShort(tx.occurredAt)}</span>
                           <small>{formatTime(tx.occurredAt)}</small>
                         </td>
-                        <td className={`${styles.amountCell} ${income ? styles.amountIncome : ""} num`}>{formatSignedIDR(income ? tx.amount : -tx.amount)}</td>
+                        <td className={`${styles.amountCell} ${income ? styles.amountIncome : ""} num`}>
+                          {tx.type === "transfer" ? formatIDR(tx.amount) : formatSignedIDR(income ? tx.amount : -tx.amount)}
+                        </td>
                       </tr>
                     );
                   })}
@@ -345,17 +360,21 @@ export default function TransactionsPage() {
                         <span className={styles.mobileTitle}>
                           <strong>{tx.description}</strong>
                           <span>
-                            {meta.label} · {accountName(tx.accountId)}
+                            {meta.label} · {accountLabel(tx)}
                           </span>
                         </span>
-                        <span className={`${styles.mobileAmount} ${income ? styles.amountIncome : ""} num`}>{formatSignedIDR(income ? tx.amount : -tx.amount)}</span>
+                        <span className={`${styles.mobileAmount} ${income ? styles.amountIncome : ""} num`}>
+                          {tx.type === "transfer" ? formatIDR(tx.amount) : formatSignedIDR(income ? tx.amount : -tx.amount)}
+                        </span>
                       </span>
                       <span className={styles.mobileMeta}>
                         <span>
                           {formatDateShort(tx.occurredAt)} · {formatTime(tx.occurredAt)}
                         </span>
                         <span className={styles.mobileTags}>
-                          <span className={`${ui.badge} ${income ? ui.badgeSuccess : ui.badgeCoral}`}>{income ? "Pemasukan" : "Pengeluaran"}</span>
+                          <span className={`${ui.badge} ${income ? ui.badgeSuccess : tx.type === "transfer" ? ui.badgeInfo : ui.badgeCoral}`}>
+                            {income ? "Pemasukan" : tx.type === "transfer" ? "Transfer" : "Pengeluaran"}
+                          </span>
                           {renderTags(tx)}
                         </span>
                       </span>

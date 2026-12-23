@@ -50,7 +50,7 @@
 
 .statBlock:last-child {
   border-right: 0;
-  background: #f4f7ef;
+  background: var(--soft-green-bg);
 }
 
 .statLabel {
@@ -169,11 +169,11 @@
 }
 
 .legendIncome {
-  background: #2f6b4a;
+  background: var(--success);
 }
 
 .legendExpense {
-  background: #e57852;
+  background: var(--coral);
 }
 
 .chartNote {
@@ -418,10 +418,15 @@
 
 .drillItem {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 10px;
   padding: 8px;
+  border: 0;
   border-radius: 9px;
+  background: transparent;
+  text-align: left;
+  transition: background 150ms ease;
 }
 
 .drillItem:hover {

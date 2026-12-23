@@ -347,7 +347,7 @@ export function DonutChart({
   return (
     <div className={styles.donutWrap} style={{ width: size, height: size }}>
       <svg className={styles.donutSvg} width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={`Komposisi ${centerCaption.toLowerCase()}: ${segments.map((segment) => `${segment.label} ${segment.percentage}%`).join(", ")}.`}>
-        <circle cx="50" cy="50" r={radius} fill="none" stroke="#edf0ea" strokeWidth="12.5" />
+        <circle cx="50" cy="50" r={radius} fill="none" stroke="var(--track)" strokeWidth="12.5" />
         {prepared.map(({ segment, draw, dashOffset }) => {
           const dim = highlightId ? highlightId !== segment.id : false;
           return (
@@ -370,7 +370,7 @@ export function DonutChart({
             />
           );
         })}
-        <circle cx="50" cy="50" r={30.5} fill="#ffffff" stroke="transparent" />
+        <circle cx="50" cy="50" r={30.5} fill="var(--surface)" stroke="transparent" />
       </svg>
       <div className={styles.donutCenter}>
         <span className={styles.donutCaption}>{highlighted ? highlighted.label : centerCaption}</span>

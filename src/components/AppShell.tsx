@@ -1,9 +1,27 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, ChartColumn, FileText, Landmark, LayoutDashboard, LogOut, Settings, Wallet, type LucideIcon } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Bell,
+  ChartColumn,
+  FileText,
+  Landmark,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PiggyBank,
+  ReceiptText,
+  Settings,
+  Target,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { useFinora } from "./FinoraProvider";
+import { Modal } from "./ui";
+import ui from "./ui.module.css";
 import styles from "./shell.module.css";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -12,6 +30,9 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/transactions", label: "Transaksi", icon: ArrowLeftRight },
   { href: "/analytics", label: "Analitik", icon: ChartColumn },
+  { href: "/budgets", label: "Anggaran", icon: PiggyBank },
+  { href: "/goals", label: "Target", icon: Target },
+  { href: "/bills", label: "Tagihan", icon: ReceiptText },
   { href: "/reports", label: "Laporan", icon: FileText },
   { href: "/accounts", label: "Akun", icon: Landmark },
   { href: "/settings", label: "Pengaturan", icon: Settings },
@@ -19,10 +40,9 @@ const NAV_ITEMS: NavItem[] = [
 
 const MOBILE_ITEMS: NavItem[] = [
   { href: "/", label: "Beranda", icon: LayoutDashboard },
-  { href: "/transactions", label: "Transaksi", icon: ArrowLeftRight },
   { href: "/analytics", label: "Analitik", icon: ChartColumn },
-  { href: "/reports", label: "Laporan", icon: FileText },
-  { href: "/accounts", label: "Akun", icon: Landmark },
+  { href: "/goals", label: "Target", icon: Target },
+  { href: "/settings", label: "Profil", icon: Settings },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -31,8 +51,12 @@ function isActive(pathname: string, href: string): boolean {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, signOut } = useFinora();
+  const { user, notifications, signOut } = useFinora();
+  const [menuOpen, setMenuOpen] = useState(false);
   const initial = user.displayName.trim().slice(0, 1).toUpperCase() || "F";
+  const unreadCount = notifications.filter((notification) => !notification.readAt).length;
+
+  const bellLabel = unreadCount > 0 ? `Notifikasi (${unreadCount} belum dibaca)` : "Notifikasi";
 
   return (
     <div className={styles.shell}>
@@ -42,12 +66,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <aside className={`${styles.sidebar} app-chrome`}>
         <div>
-          <Link className={styles.brand} href="/" aria-label="Finora beranda">
-            <span className={styles.brandMark}>
-              <Wallet size={17} strokeWidth={2.2} />
-            </span>
-            finora<span className={styles.brandDot}>.</span>
-          </Link>
+          <div className={styles.sideTopRow}>
+            <Link className={styles.brand} href="/" aria-label="Finora beranda">
+              <span className={styles.brandMark}>
+                <Wallet size={17} strokeWidth={2.2} />
+              </span>
+              finora<span className={styles.brandDot}>.</span>
+            </Link>
+            <Link href="/notifications" className={styles.sideBell} aria-label={bellLabel} title="Notifikasi">
+              <Bell size={17} />
+              {unreadCount > 0 && <span className={styles.bellBadge}>{unreadCount > 9 ? "9+" : unreadCount}</span>}
+            </Link>
+          </div>
           <nav className={styles.nav} aria-label="Navigasi utama">
             {NAV_ITEMS.map((item) => {
               const active = isActive(pathname, item.href);
@@ -90,9 +120,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             finora<span className={styles.mobileBrandDot}>.</span>
           </Link>
-          <Link href="/settings" className={styles.mobileAvatar} aria-label="Buka pengaturan akun">
-            {initial}
-          </Link>
+          <div className={styles.mobileActions}>
+            <Link href="/notifications" className={styles.mobileIconButton} aria-label={bellLabel} title="Notifikasi">
+              <Bell size={17} />
+              {unreadCount > 0 && <span className={styles.bellBadge}>{unreadCount > 9 ? "9+" : unreadCount}</span>}
+            </Link>
+            <button type="button" className={styles.mobileIconButton} onClick={() => setMenuOpen(true)} aria-label="Buka menu navigasi">
+              <Menu size={18} />
+            </button>
+            <Link href="/settings" className={styles.mobileAvatar} aria-label="Buka pengaturan akun">
+              {initial}
+            </Link>
+          </div>
         </header>
 
         <main className={`${styles.main} app-main`} id="main-content">
@@ -114,6 +153,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
+
+      {menuOpen && (
+        <Modal title="Menu navigasi" description="Semua modul Finora dalam satu tempat." onClose={() => setMenuOpen(false)} size="sm">
+          <nav className={styles.menuList} aria-label="Semua navigasi">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(pathname, item.href);
+              return (
+                <Link key={item.href} href={item.href} className={`${styles.menuItem} ${active ? styles.menuItemActive : ""}`} onClick={() => setMenuOpen(false)}>
+                  <Icon size={17} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+            <Link href="/notifications" className={styles.menuItem} onClick={() => setMenuOpen(false)}>
+              <Bell size={17} />
+              <span>Notifikasi {unreadCount > 0 ? `(${unreadCount})` : ""}</span>
+            </Link>
+          </nav>
+          <div className={ui.modalActions}>
+            <button type="button" className={`${ui.button} ${ui.secondary}`} onClick={() => setMenuOpen(false)}>
+              Tutup
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

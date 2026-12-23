@@ -1,6 +1,6 @@
 .typeSwitch {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--line);
@@ -37,6 +37,16 @@
   background: var(--surface);
   color: var(--success);
   box-shadow: 0 1px 4px rgba(23, 35, 29, 0.12);
+}
+
+.typeTransferActive {
+  background: var(--surface);
+  color: var(--info-ink);
+  box-shadow: 0 1px 4px rgba(23, 35, 29, 0.12);
+}
+
+.amountTransfer {
+  color: var(--info-ink);
 }
 
 .grid {
