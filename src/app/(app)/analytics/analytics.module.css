@@ -1,0 +1,526 @@
+.periodPanel {
+  padding: 20px 22px 18px;
+}
+
+.periodHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.periodLabel {
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 660;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.periodRange {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+}
+
+.periodCompare {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.statBlock {
+  min-width: 0;
+  padding: 15px 16px 14px;
+  border-right: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.statBlock:last-child {
+  border-right: 0;
+  background: #f4f7ef;
+}
+
+.statLabel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 620;
+}
+
+.statIcon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 7px;
+}
+
+.statIconUp {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.statIconDown {
+  background: var(--coral-soft);
+  color: var(--coral-ink);
+}
+
+.statIconNet {
+  background: var(--sage-soft);
+  color: var(--forest);
+}
+
+.statValue {
+  margin: 10px 0 0;
+  color: var(--ink);
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 640;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.valueIncome {
+  color: var(--success);
+}
+
+.valueExpense {
+  color: var(--ink);
+}
+
+.valueNet {
+  color: var(--forest);
+}
+
+.valueNegative {
+  color: var(--danger);
+}
+
+.statDelta {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.statDelta strong {
+  font-weight: 680;
+}
+
+.good {
+  color: var(--success);
+}
+
+.bad {
+  color: var(--coral-ink);
+}
+
+.periodNote {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.55;
+}
+
+.trendGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  margin-top: 18px;
+}
+
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.legendIncome {
+  background: #2f6b4a;
+}
+
+.legendExpense {
+  background: #e57852;
+}
+
+.chartNote {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.trendPanel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 22px 22px 16px;
+  border: 1px solid #123023;
+  border-radius: 16px;
+  background: radial-gradient(120% 95% at 100% 0%, #2a5842 0%, rgba(42, 88, 66, 0) 56%), var(--forest);
+  color: var(--cream);
+  box-shadow: 0 24px 50px -36px rgba(10, 30, 19, 0.8);
+}
+
+.trendHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trendTitle {
+  margin: 0;
+  color: #f4f3e7;
+  font-size: 14px;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+}
+
+.trendSub {
+  margin: 4px 0 0;
+  color: #b7c8b8;
+  font-size: 10.5px;
+}
+
+.trendValueLabel {
+  color: #b7c8b8;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.trendValue {
+  margin: 10px 0 0;
+  color: #f7f6ea;
+  font-size: clamp(26px, 2.6vw, 34px);
+  font-weight: 560;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.trendDelta {
+  margin: 7px 0 0;
+  color: #b7c8b8;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.trendDelta strong {
+  font-weight: 660;
+}
+
+.trendUp {
+  color: var(--lime);
+}
+
+.trendDown {
+  color: #ffb49c;
+}
+
+.trendChart {
+  flex: 1;
+  min-height: 208px;
+  margin: 10px -6px 0;
+}
+
+.categoryGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 18px;
+  align-items: stretch;
+  margin-top: 18px;
+}
+
+.categoryBody {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.categoryDonut {
+  flex: 0 0 auto;
+}
+
+.legendList {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.categoryRow {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.categoryRow:hover {
+  background: var(--surface-soft);
+}
+
+.categoryRowActive {
+  border-color: var(--line);
+  background: var(--surface-soft);
+}
+
+.categoryDot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 3px;
+}
+
+.categoryInfo {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.categoryName {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.categoryAmount {
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.categoryPct {
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 680;
+  white-space: nowrap;
+}
+
+.percentNote {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.55;
+}
+
+.drillPanel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.badgeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.drillSummary {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.drillLabel {
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 620;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.drillAmount {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.drillMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: right;
+}
+
+.drillMeta strong {
+  color: var(--forest);
+  font-weight: 680;
+}
+
+.drillList {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 12px -8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drillItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 9px;
+}
+
+.drillItem:hover {
+  background: var(--surface-soft);
+}
+
+.drillIcon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.drillInfo {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drillInfo strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drillInfo span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drillTxAmount {
+  flex: 0 0 auto;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.drillFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.drillFootNote {
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+@media (max-width: 1120px) {
+  .trendGrid,
+  .categoryGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .statGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .statBlock {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .statBlock:last-child {
+    border-bottom: 0;
+  }
+
+  .categoryBody {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .legendList {
+    width: 100%;
+  }
+
+  .categoryRow {
+    padding: 9px 7px;
+  }
+
+  .periodPanel {
+    padding: 16px;
+  }
+}

@@ -1,0 +1,220 @@
+.chartWrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.chartDark {
+  --grid: rgba(255, 255, 255, 0.1);
+  --axis: #a9bda9;
+  --line: #d6e4aa;
+  --dot: #ef8a63;
+  --fill-start: rgba(201, 217, 138, 0.3);
+  --fill-end: rgba(201, 217, 138, 0);
+  --tooltip-bg: #f4f3e7;
+  --tooltip-ink: #173a2b;
+  --tooltip-sub: #5a685f;
+  --income: #9dbb7f;
+  --expense: #e57852;
+  --col: rgba(255, 255, 255, 0.07);
+}
+
+.chartLight {
+  --grid: #e8ece4;
+  --axis: #5a685f;
+  --line: #2f6b4a;
+  --dot: #e57852;
+  --fill-start: rgba(99, 131, 111, 0.22);
+  --fill-end: rgba(99, 131, 111, 0);
+  --tooltip-bg: #173a2b;
+  --tooltip-ink: #f4f3e7;
+  --tooltip-sub: #b7c8b8;
+  --income: #2f6b4a;
+  --expense: #e57852;
+  --col: rgba(23, 35, 29, 0.04);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.gridLine {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+
+.axisText {
+  fill: var(--axis);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trendLine {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.trendArea {
+  fill: url(#balanceFill);
+  stroke: none;
+}
+
+.guideLine {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.65;
+}
+
+.dot {
+  fill: var(--dot);
+  stroke: var(--tooltip-bg);
+  stroke-width: 2;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 112px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-ink);
+  box-shadow: 0 10px 26px -14px rgba(8, 24, 16, 0.55);
+  font-size: 10px;
+  line-height: 1.45;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 10px));
+  white-space: nowrap;
+}
+
+.tooltip strong {
+  font-size: 11.5px;
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipLabel {
+  color: var(--tooltip-sub);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.tooltipRow span {
+  color: var(--tooltip-sub);
+}
+
+.tooltipRow b {
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipDivider {
+  height: 1px;
+  margin: 3px 0;
+  background: color-mix(in srgb, var(--tooltip-sub) 28%, transparent);
+}
+
+.colHover {
+  fill: var(--col);
+}
+
+.barIncome {
+  fill: var(--income);
+  transition: opacity 160ms ease;
+}
+
+.barExpense {
+  fill: var(--expense);
+  transition: opacity 160ms ease;
+}
+
+.barDim {
+  opacity: 0.32;
+}
+
+.donutWrap {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+}
+
+.donutSvg {
+  display: block;
+  overflow: visible;
+}
+
+.donutSegment {
+  cursor: pointer;
+  transition: stroke-width 180ms ease, opacity 180ms ease;
+}
+
+.donutDim {
+  opacity: 0.38;
+}
+
+.donutCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 22%;
+  text-align: center;
+  pointer-events: none;
+}
+
+.donutCaption {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 620;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donutValue {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.donutSub {
+  color: var(--muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .axisText {
+    font-size: 9.5px;
+  }
+}
