@@ -1,5 +1,14 @@
 export type TxType = "income" | "expense" | "transfer";
-export type CategoryId = "food" | "transport" | "shopping" | "others" | "salary" | "freelance" | "income_other" | "transfer";
+export type CategoryId =
+  | "food"
+  | "transport"
+  | "shopping"
+  | "others"
+  | "salary"
+  | "freelance"
+  | "income_other"
+  | "transfer"
+  | (string & {});
 export type ProviderId = "bca" | "mandiri" | "bri" | "bni" | "gopay" | "ovo" | "dana" | "shopeepay";
 export type AccountType = "bank" | "ewallet";
 export type AccountStatus = "pending" | "connected" | "needs_reauth" | "error" | "disconnected";
@@ -22,6 +31,7 @@ export const TIMEZONE_OPTIONS = [
 export const FREQUENCY_LABELS: Record<BillFrequency, string> = { weekly: "Mingguan", monthly: "Bulanan", yearly: "Tahunan" };
 
 export type CategoryMeta = { id: CategoryId; label: string; type: TxType; color: string; soft: string };
+export type CategoryView = CategoryMeta & { isSystem: boolean };
 export type ProviderMeta = { id: ProviderId; name: string; type: AccountType; mark: string; color: string; soft: string };
 
 export type Account = {
@@ -127,6 +137,7 @@ export type UserPreferences = {
   notifyBills: boolean;
   notifyGoals: boolean;
   notifySync: boolean;
+  notifyEmail: boolean;
   summaryFrequency: SummaryFrequency;
   billReminderDays: number;
   lastCloudSyncAt: string | null;
@@ -185,7 +196,34 @@ export const CATEGORY_LIST: CategoryMeta[] = [
   { id: "transfer", label: "Transfer internal", type: "transfer", color: "#7b93a0", soft: "#edf2f4" },
 ];
 
-export const CATEGORY_MAP = Object.fromEntries(CATEGORY_LIST.map((item) => [item.id, item])) as Record<CategoryId, CategoryMeta>;
+const categoryMetaMap: Record<string, CategoryMeta> = Object.fromEntries(CATEGORY_LIST.map((item) => [item.id, item]));
+
+export function registerCategories(categories: CategoryView[]): void {
+  for (const category of categories) {
+    categoryMetaMap[category.id] = {
+      id: category.id,
+      label: category.label,
+      type: category.type,
+      color: category.color,
+      soft: category.soft,
+    };
+  }
+}
+
+export const CATEGORY_MAP = new Proxy(categoryMetaMap, {
+  get(target, property) {
+    if (typeof property !== "string") return undefined;
+    return (
+      target[property] ?? {
+        id: property,
+        label: property,
+        type: "expense" as TxType,
+        color: "#7b93a0",
+        soft: "#edf2f4",
+      }
+    );
+  },
+}) as Record<CategoryId, CategoryMeta>;
 export const EXPENSE_CATEGORIES = CATEGORY_LIST.filter((item) => item.type === "expense");
 export const INCOME_CATEGORIES = CATEGORY_LIST.filter((item) => item.type === "income");
 

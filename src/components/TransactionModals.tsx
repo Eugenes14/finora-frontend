@@ -4,8 +4,6 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, CircleAlert, Info } from "lucide-react";
 import {
   CATEGORY_MAP,
-  EXPENSE_CATEGORIES,
-  INCOME_CATEGORIES,
   dateInputValue,
   formatDateTime,
   formatIDR,
@@ -28,7 +26,7 @@ function formatAmountInput(raw: string): string {
 }
 
 export function AddTransactionModal({ onClose }: { onClose: () => void }) {
-  const { accounts, refresh, notify } = useFinora();
+  const { accounts, categories: allCategories, refresh, notify } = useFinora();
   const todayValue = dateInputValue(new Date());
   const [type, setType] = useState<TxType>("expense");
   const [amountRaw, setAmountRaw] = useState("");
@@ -41,7 +39,7 @@ export function AddTransactionModal({ onClose }: { onClose: () => void }) {
   const [submitting, setSubmitting] = useState(false);
 
   const connectedAccounts = accounts.filter((account) => account.status === "connected");
-  const categories = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const categories = allCategories.filter((category) => category.type === type);
 
   function switchType(nextType: TxType) {
     setType(nextType);
@@ -262,7 +260,7 @@ function auditValue(field: "category" | "description", value: string): string {
 }
 
 export function TransactionDetailModal({ transactionId, onClose }: { transactionId: string; onClose: () => void }) {
-  const { transactions, accounts, refresh, notify } = useFinora();
+  const { transactions, accounts, categories: allCategories, refresh, notify } = useFinora();
   const tx = transactions.find((candidate) => candidate.id === transactionId) ?? null;
   const [audits, setAudits] = useState<TransactionAudit[]>([]);
   const [description, setDescription] = useState(tx?.description ?? "");
@@ -286,10 +284,10 @@ export function TransactionDetailModal({ transactionId, onClose }: { transaction
   }, [transactionId]);
 
   const categories = useMemo(() => {
-    if (tx?.type === "income") return INCOME_CATEGORIES;
+    if (tx?.type === "income") return allCategories.filter((category) => category.type === "income");
     if (tx?.type === "transfer") return [CATEGORY_MAP.transfer];
-    return EXPENSE_CATEGORIES;
-  }, [tx?.type]);
+    return allCategories.filter((category) => category.type === "expense");
+  }, [allCategories, tx?.type]);
 
   if (!tx) return null;
 

@@ -20,7 +20,6 @@ import ui from "@/components/ui.module.css";
 import styles from "./bills.module.css";
 import {
   CATEGORY_MAP,
-  EXPENSE_CATEGORIES,
   FREQUENCY_LABELS,
   dateInputValue,
   formatDateLong,
@@ -46,7 +45,7 @@ function dueInfo(bill: RecurringBill, now: Date): DueInfo {
 }
 
 export default function BillsPage() {
-  const { accounts, bills, billPayments, transactions, refresh, notify } = useFinora();
+  const { accounts, bills, billPayments, transactions, categories, refresh, notify } = useFinora();
   const now = new Date();
   const todayValue = dateInputValue(now);
 
@@ -429,7 +428,7 @@ export default function BillsPage() {
                 <Dropdown
                   id="bill-category"
                   value={categoryId}
-                  options={EXPENSE_CATEGORIES.map((category) => ({ value: category.id, label: category.label }))}
+                  options={categories.filter((category) => category.type === "expense").map((category) => ({ value: category.id, label: category.label }))}
                   onChange={(value) => setCategoryId(value as CategoryId)}
                 />
               </div>

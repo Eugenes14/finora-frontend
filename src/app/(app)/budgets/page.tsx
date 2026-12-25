@@ -9,7 +9,6 @@ import ui from "@/components/ui.module.css";
 import styles from "./budgets.module.css";
 import {
   CATEGORY_MAP,
-  EXPENSE_CATEGORIES,
   budgetUsage,
   formatDateLong,
   formatIDR,
@@ -28,7 +27,7 @@ function monthKeyDate(key: string): Date {
 }
 
 export default function BudgetsPage() {
-  const { budgets, transactions, refresh, notify } = useFinora();
+  const { budgets, transactions, categories, refresh, notify } = useFinora();
   const [viewMonth, setViewMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -361,7 +360,7 @@ export default function BudgetsPage() {
                   value={categoryId}
                   options={[
                     { value: "", label: "Semua pengeluaran (total)" },
-                    ...EXPENSE_CATEGORIES.map((category) => ({ value: category.id, label: category.label })),
+                    ...categories.filter((category) => category.type === "expense").map((category) => ({ value: category.id, label: category.label })),
                   ]}
                   onChange={setCategoryId}
                 />

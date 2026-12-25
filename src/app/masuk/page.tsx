@@ -156,7 +156,7 @@ export default function LoginPage() {
               <label className={styles.fieldLabel} htmlFor="password">
                 Kata sandi
               </label>
-              {mode === "login" && <span className={styles.passwordHint}>Minimal 8 karakter</span>}
+              {mode === "login" && <Link className={styles.passwordHint} href="/reset-password">Lupa kata sandi?</Link>}
             </div>
             <div className={styles.inputWrap}>
               <LockKeyhole size={17} />

@@ -33,13 +33,18 @@ import {
   type ThemePreference,
 } from "@/lib/finance";
 import {
+  createCategory,
+  deleteCategory,
   deleteUserAccount,
   exportUserData,
+  getEmailStatus,
   listAuditEvents,
   listSessions,
   reseedDemoData,
+  resendVerification,
   revokeSession,
   syncCloudNow,
+  updateCategory,
   updatePassword,
   updatePreferences,
   updateProfile,
@@ -48,7 +53,7 @@ import {
 } from "@/lib/store";
 
 export default function SettingsPage() {
-  const { user, preferences, refresh, notify, signOut } = useFinora();
+  const { user, preferences, categories, refresh, notify, signOut } = useFinora();
   const [displayName, setDisplayName] = useState(user.displayName);
   const [profileError, setProfileError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
@@ -66,6 +71,7 @@ export default function SettingsPage() {
   const [notifyBills, setNotifyBills] = useState(preferences.notifyBills);
   const [notifyGoals, setNotifyGoals] = useState(preferences.notifyGoals);
   const [notifySync, setNotifySync] = useState(preferences.notifySync);
+  const [notifyEmail, setNotifyEmail] = useState(preferences.notifyEmail);
   const [summaryFrequency, setSummaryFrequency] = useState<SummaryFrequency>(preferences.summaryFrequency);
   const [billReminderDays, setBillReminderDays] = useState(preferences.billReminderDays);
   const [prefError, setPrefError] = useState("");
@@ -81,6 +87,90 @@ export default function SettingsPage() {
   const [resetting, setResetting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [devVerifyToken, setDevVerifyToken] = useState<string | null>(null);
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryType, setCategoryType] = useState<"expense" | "income">("expense");
+  const [categoryBusy, setCategoryBusy] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [editingCategoryName, setEditingCategoryName] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const status = await getEmailStatus();
+        if (!cancelled) setEmailVerified(status.emailVerified);
+      } catch {
+        if (!cancelled) setEmailVerified(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const customCategories = categories.filter((category) => !category.isSystem);
+
+  async function handleResendVerification() {
+    if (emailBusy) return;
+    setEmailBusy(true);
+    try {
+      const result = await resendVerification();
+      setDevVerifyToken(result.emailVerificationToken ?? null);
+      notify("Email verifikasi baru telah dibuat. Periksa kotak masuk email kamu.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Email verifikasi belum berhasil dikirim.", "error");
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function handleCreateCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!categoryName.trim()) {
+      notify("Nama kategori wajib diisi.", "error");
+      return;
+    }
+    setCategoryBusy(true);
+    try {
+      await createCategory({ name: categoryName.trim(), type: categoryType });
+      setCategoryName("");
+      refresh();
+      notify("Kategori kustom ditambahkan.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Kategori belum berhasil ditambahkan.", "error");
+    } finally {
+      setCategoryBusy(false);
+    }
+  }
+
+  async function handleRenameCategory(categoryId: string) {
+    if (!editingCategoryName.trim()) {
+      notify("Nama kategori wajib diisi.", "error");
+      return;
+    }
+    try {
+      await updateCategory(categoryId, { name: editingCategoryName.trim() });
+      setEditingCategoryId(null);
+      setEditingCategoryName("");
+      refresh();
+      notify("Kategori kustom diperbarui.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Kategori belum berhasil diperbarui.", "error");
+    }
+  }
+
+  async function handleDeleteCategory(categoryId: string) {
+    try {
+      await deleteCategory(categoryId);
+      refresh();
+      notify("Kategori kustom dihapus.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Kategori belum berhasil dihapus.", "error");
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -165,6 +255,7 @@ export default function SettingsPage() {
         notifyBills,
         notifyGoals,
         notifySync,
+        notifyEmail,
         summaryFrequency,
         billReminderDays: Number(billReminderDays),
       });
@@ -332,6 +423,23 @@ export default function SettingsPage() {
                 </button>
               </div>
             </form>
+            <div style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <span className={`${ui.badge} ${emailVerified ? ui.badgeSuccess : ui.badgeWarning}`}>
+                <span className={ui.badgeDot} />
+                {emailVerified === null ? "Memeriksa status email..." : emailVerified ? "Email terverifikasi" : "Email belum terverifikasi"}
+              </span>
+              {emailVerified === false && (
+                <button type="button" className={`${ui.button} ${ui.secondary} ${ui.small}`} onClick={handleResendVerification} disabled={emailBusy}>
+                  {emailBusy ? <Spinner size={13} /> : null}
+                  {emailBusy ? "Mengirim..." : "Kirim ulang email verifikasi"}
+                </button>
+              )}
+              {devVerifyToken && (
+                <Link href={`/verifikasi-email?token=${encodeURIComponent(devVerifyToken)}`} className={ui.panelLink}>
+                  Verifikasi sekarang (token dev)
+                </Link>
+              )}
+            </div>
           </section>
 
           <section className={`${ui.panel} ${ui.panelPad}`} aria-labelledby="preferences-title">
@@ -416,6 +524,13 @@ export default function SettingsPage() {
                       <small>Sinkronisasi gagal atau perlu otorisasi ulang</small>
                     </span>
                   </label>
+                  <label className={styles.toggleRow}>
+                    <input type="checkbox" checked={notifyEmail} onChange={(event) => { setNotifyEmail(event.target.checked); setPrefSuccess(""); }} />
+                    <span>
+                      <strong>Notifikasi email (SMTP)</strong>
+                      <small>Kirim notifikasi baru ke email akun sesuai preferensi jenis di atas</small>
+                    </span>
+                  </label>
                 </div>
               </fieldset>
 
@@ -474,6 +589,97 @@ export default function SettingsPage() {
                 </button>
               </div>
             </form>
+          </section>
+
+          <section className={`${ui.panel} ${ui.panelPad}`} aria-labelledby="categories-title">
+            <div className={styles.sectionHead}>
+              <span className={styles.sectionIcon}>
+                <SlidersHorizontal size={17} />
+              </span>
+              <div>
+                <h2 className={ui.panelTitle} id="categories-title">
+                  Kategori kustom
+                </h2>
+                <p className={ui.panelSub}>Tambah kategori pemasukan atau pengeluaran sendiri untuk transaksi, anggaran, dan tagihan.</p>
+              </div>
+            </div>
+            <form className={styles.form} onSubmit={handleCreateCategory}>
+              <div className={styles.twoCols}>
+                <div className={ui.field}>
+                  <label className={ui.label} htmlFor="category-name">
+                    Nama kategori
+                  </label>
+                  <input
+                    id="category-name"
+                    className={ui.input}
+                    type="text"
+                    maxLength={60}
+                    placeholder="Contoh: Hobi"
+                    value={categoryName}
+                    onChange={(event) => setCategoryName(event.target.value)}
+                  />
+                </div>
+                <div className={ui.field}>
+                  <label className={ui.label} htmlFor="category-type">
+                    Tipe
+                  </label>
+                  <select
+                    id="category-type"
+                    className={ui.input}
+                    value={categoryType}
+                    onChange={(event) => setCategoryType(event.target.value as "expense" | "income")}
+                  >
+                    <option value="expense">Pengeluaran</option>
+                    <option value="income">Pemasukan</option>
+                  </select>
+                </div>
+              </div>
+              <div className={styles.formFoot}>
+                <button type="submit" className={`${ui.button} ${ui.primary} ${ui.small}`} disabled={categoryBusy}>
+                  {categoryBusy ? <Spinner size={13} /> : null}
+                  {categoryBusy ? "Menyimpan..." : "Tambah kategori"}
+                </button>
+              </div>
+            </form>
+            {customCategories.length === 0 ? (
+              <p className={ui.hint}>Belum ada kategori kustom.</p>
+            ) : (
+              <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "grid", gap: 8 }}>
+                {customCategories.map((category) => (
+                  <li key={category.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 10 }}>
+                    {editingCategoryId === category.id ? (
+                      <span style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
+                        <input
+                          className={ui.input}
+                          type="text"
+                          maxLength={60}
+                          value={editingCategoryName}
+                          onChange={(event) => setEditingCategoryName(event.target.value)}
+                          aria-label={`Nama baru kategori ${category.label}`}
+                        />
+                        <button type="button" className={`${ui.button} ${ui.primary} ${ui.small}`} onClick={() => { void handleRenameCategory(category.id); }}>Simpan</button>
+                        <button type="button" className={`${ui.button} ${ui.secondary} ${ui.small}`} onClick={() => { setEditingCategoryId(null); setEditingCategoryName(""); }}>Batal</button>
+                      </span>
+                    ) : (
+                      <span>
+                        <strong>{category.label}</strong>{" "}
+                        <span className={ui.hint}>· {category.type === "income" ? "Pemasukan" : "Pengeluaran"}</span>
+                      </span>
+                    )}
+                    {editingCategoryId !== category.id && (
+                      <span style={{ display: "flex", gap: 6 }}>
+                        <button type="button" className={`${ui.button} ${ui.secondary} ${ui.small}`} onClick={() => { setEditingCategoryId(category.id); setEditingCategoryName(category.label); }}>
+                          Ubah
+                        </button>
+                        <button type="button" className={`${ui.button} ${ui.danger} ${ui.small}`} onClick={() => { void handleDeleteCategory(category.id); }}>
+                          Hapus
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className={`${ui.panel} ${ui.panelPad}`} aria-labelledby="security-title">

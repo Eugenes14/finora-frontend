@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from "./api";
+import { registerCategories } from "./finance";
 import type {
   Account,
   AppNotification,
@@ -8,6 +9,7 @@ import type {
   Budget,
   BudgetStatus,
   CategoryId,
+  CategoryView,
   GoalIcon,
   GoalStatus,
   ProviderId,
@@ -45,6 +47,7 @@ export type AuditEvent = {
 export type FinanceSnapshot = {
   user: User;
   accounts: Account[];
+  categories: CategoryView[];
   transactions: Transaction[];
   syncLogs: SyncLog[];
   budgets: Budget[];
@@ -159,11 +162,52 @@ export async function listAuditEvents(): Promise<AuditEvent[]> {
 
 export async function loadFinanceSnapshot(): Promise<FinanceSnapshot | null> {
   try {
-    return await apiRequest<FinanceSnapshot>("/api/snapshot");
+    const snapshot = await apiRequest<FinanceSnapshot>("/api/snapshot");
+    if (snapshot.categories) registerCategories(snapshot.categories);
+    return snapshot;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
   }
+}
+
+export async function verifyEmail(token: string): Promise<{ emailVerified: boolean }> {
+  return apiRequest<{ emailVerified: boolean }>("/api/auth/verify-email", {
+    method: "POST",
+    body: { token },
+  });
+}
+
+export async function resendVerification(): Promise<{
+  emailVerificationToken?: string;
+}> {
+  return apiRequest<{ emailVerificationToken?: string }>(
+    "/api/auth/resend-verification",
+    { method: "POST" },
+  );
+}
+
+export async function getEmailStatus(): Promise<{ emailVerified: boolean }> {
+  return apiRequest<{ emailVerified: boolean }>("/api/auth/email-status");
+}
+
+export async function forgotPassword(
+  email: string,
+): Promise<{ message: string; resetToken?: string }> {
+  return apiRequest<{ message: string; resetToken?: string }>(
+    "/api/auth/forgot-password",
+    { method: "POST", body: { email } },
+  );
+}
+
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  await apiRequest<void>("/api/auth/reset-password", {
+    method: "POST",
+    body: { token, newPassword },
+  });
 }
 
 export async function beginConnection(
@@ -276,6 +320,45 @@ export async function ensureMonthlyReports(): Promise<Report[]> {
   return reports;
 }
 
+export async function fetchReportCsv(reportId: string): Promise<string> {
+  return apiRequest<string>(`/api/reports/${reportId}/csv`);
+}
+
+export async function createCategory(input: {
+  name: string;
+  type: "income" | "expense";
+  color?: string;
+  soft?: string;
+}): Promise<CategoryView> {
+  const { category } = await apiRequest<{ category: CategoryView }>(
+    "/api/categories",
+    { method: "POST", body: input },
+  );
+  return category;
+}
+
+export async function updateCategory(
+  categoryId: string,
+  input: {
+    name?: string;
+    type?: "income" | "expense";
+    color?: string;
+    soft?: string;
+  },
+): Promise<CategoryView> {
+  const { category } = await apiRequest<{ category: CategoryView }>(
+    `/api/categories/${categoryId}`,
+    { method: "PATCH", body: input },
+  );
+  return category;
+}
+
+export async function deleteCategory(categoryId: string): Promise<void> {
+  await apiRequest<void>(`/api/categories/${categoryId}`, {
+    method: "DELETE",
+  });
+}
+
 export async function refreshReport(reportId: string): Promise<Report> {
   const { report } = await apiRequest<{ report: Report }>(
     `/api/reports/${reportId}/refresh`,
@@ -298,6 +381,7 @@ export async function updatePreferences(
       | "notifyBills"
       | "notifyGoals"
       | "notifySync"
+      | "notifyEmail"
       | "summaryFrequency"
       | "billReminderDays"
     >

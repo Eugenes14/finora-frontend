@@ -10,7 +10,6 @@ import ui from "@/components/ui.module.css";
 import styles from "./reports.module.css";
 import {
   CATEGORY_MAP,
-  buildReportCsv,
   formatDateLong,
   formatDateShort,
   formatDateTime,
@@ -19,7 +18,7 @@ import {
   monthKey,
   type Report,
 } from "@/lib/finance";
-import { ensureMonthlyReports, refreshReport } from "@/lib/store";
+import { ensureMonthlyReports, fetchReportCsv, refreshReport } from "@/lib/store";
 
 export default function ReportsPage() {
   const { notify } = useFinora();
@@ -68,18 +67,23 @@ export default function ReportsPage() {
     }
   }
 
-  function handleCsv() {
+  async function handleCsv() {
     if (!selected) return;
-    const blob = new Blob([`\uFEFF${buildReportCsv(selected)}`], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `finora-laporan-${monthKey(selected.periodStart)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    notify("CSV laporan berhasil diunduh.");
+    try {
+      const csv = await fetchReportCsv(selected.id);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `finora-laporan-${monthKey(selected.periodStart)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      notify("CSV laporan berhasil diunduh.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "CSV laporan belum berhasil diunduh.", "error");
+    }
   }
 
   function handlePrint() {

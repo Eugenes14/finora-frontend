@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useRouter } from "next/navigation";
 import { CheckCircle2, CircleAlert, Info, Wallet } from "lucide-react";
 import { loadFinanceSnapshot, logoutUser, type User } from "@/lib/store";
-import type { Account, AppNotification, BillPayment, Budget, RecurringBill, SavingsGoal, SyncLog, Transaction, UserPreferences } from "@/lib/finance";
+import type { Account, AppNotification, BillPayment, Budget, CategoryView, RecurringBill, SavingsGoal, SyncLog, Transaction, UserPreferences } from "@/lib/finance";
 import shellStyles from "./shell.module.css";
 import uiStyles from "./ui.module.css";
 
@@ -14,6 +14,7 @@ type ToastState = { id: number; message: string; tone: ToastTone };
 type FinoraContextValue = {
   user: User;
   accounts: Account[];
+  categories: CategoryView[];
   transactions: Transaction[];
   syncLogs: SyncLog[];
   budgets: Budget[];

@@ -9,10 +9,7 @@ import { CategoryIcon } from "@/components/ui";
 import ui from "@/components/ui.module.css";
 import styles from "./transactions.module.css";
 import {
-  CATEGORY_LIST,
   CATEGORY_MAP,
-  EXPENSE_CATEGORIES,
-  INCOME_CATEGORIES,
   dateInputValue,
   formatDateShort,
   formatIDR,
@@ -27,7 +24,7 @@ type TypeFilter = "all" | TxType;
 const PAGE_SIZE = 10;
 
 export default function TransactionsPage() {
-  const { accounts, transactions } = useFinora();
+  const { accounts, transactions, categories } = useFinora();
   const [showAdd, setShowAdd] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -193,9 +190,9 @@ export default function TransactionsPage() {
               value={categoryFilter}
               options={[
                 { value: "all", label: "Semua kategori" },
-                ...EXPENSE_CATEGORIES.map((category) => ({ value: category.id, label: category.label, group: "Pengeluaran" })),
-                ...INCOME_CATEGORIES.map((category) => ({ value: category.id, label: category.label, group: "Pemasukan" })),
-                { value: "transfer", label: "Transfer internal", group: "Transfer" },
+                ...categories.filter((category) => category.type === "expense").map((category) => ({ value: category.id, label: category.label, group: "Pengeluaran" })),
+                ...categories.filter((category) => category.type === "income").map((category) => ({ value: category.id, label: category.label, group: "Pemasukan" })),
+                ...categories.filter((category) => category.type === "transfer").map((category) => ({ value: category.id, label: category.label, group: "Transfer" })),
               ]}
               onChange={(value) => { setCategoryFilter(value); setPage(1); }}
             />
@@ -406,7 +403,7 @@ export default function TransactionsPage() {
       </section>
 
       <p className={styles.footNote}>
-        {CATEGORY_LIST.filter((category) => category.type === "expense").length} kategori pengeluaran sistem · transaksi manual ditandai “Manual” dan koreksi tercatat di jejak audit.
+        {categories.filter((category) => category.type === "expense" && category.isSystem).length} kategori pengeluaran sistem · transaksi manual ditandai “Manual” dan koreksi tercatat di jejak audit.
       </p>
 
       {showAdd && <AddTransactionModal onClose={() => setShowAdd(false)} />}
