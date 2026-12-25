@@ -40,17 +40,41 @@ export function FinoraProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<Omit<FinoraContextValue, "refresh" | "notify" | "signOut"> | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const loaded = loadFinanceSnapshot();
+  const reload = useCallback(async () => {
+    try {
+      const loaded = await loadFinanceSnapshot();
       if (!loaded) {
+        setSnapshot(null);
         router.replace("/masuk");
         return;
       }
       document.documentElement.dataset.theme = loaded.preferences.theme;
       setSnapshot(loaded);
-    });
-    return () => cancelAnimationFrame(frame);
+    } catch {
+      setSnapshot(null);
+      router.replace("/masuk");
+    }
+  }, [router]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const loaded = await loadFinanceSnapshot();
+        if (cancelled) return;
+        if (!loaded) {
+          router.replace("/masuk");
+          return;
+        }
+        document.documentElement.dataset.theme = loaded.preferences.theme;
+        setSnapshot(loaded);
+      } catch {
+        if (!cancelled) router.replace("/masuk");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   useEffect(() => {
@@ -60,25 +84,24 @@ export function FinoraProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const refresh = useCallback(() => {
-    const loaded = loadFinanceSnapshot();
-    if (!loaded) {
-      setSnapshot(null);
-      router.replace("/masuk");
-      return;
-    }
-    document.documentElement.dataset.theme = loaded.preferences.theme;
-    setSnapshot(loaded);
-  }, [router]);
+    void reload();
+  }, [reload]);
 
   const notify = useCallback((message: string, tone: ToastTone = "success") => {
     setToast({ id: Date.now(), message, tone });
   }, []);
 
   const signOut = useCallback(() => {
-    logoutUser();
-    document.documentElement.dataset.theme = "light";
-    setSnapshot(null);
-    router.replace("/masuk");
+    void (async () => {
+      try {
+        await logoutUser();
+      } catch {
+        // Sesi mungkin sudah tidak aktif di server; tetap arahkan ke halaman masuk.
+      }
+      document.documentElement.dataset.theme = "light";
+      setSnapshot(null);
+      router.replace("/masuk");
+    })();
   }, [router]);
 
   return (

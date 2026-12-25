@@ -82,7 +82,7 @@ export default function BudgetsPage() {
     setModalOpen(true);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     const amount = amountRaw ? Number(amountRaw) : 0;
@@ -102,10 +102,10 @@ export default function BudgetsPage() {
     setSaving(true);
     try {
       if (editing) {
-        updateBudget(editing.id, payload);
+        await updateBudget(editing.id, payload);
         notify("Anggaran berhasil diperbarui.");
       } else {
-        createBudget(payload);
+        await createBudget(payload);
         notify("Anggaran baru berhasil dibuat.");
       }
       refresh();
@@ -118,10 +118,10 @@ export default function BudgetsPage() {
     }
   }
 
-  function toggleStatus(budget: Budget) {
+  async function toggleStatus(budget: Budget) {
     setBusyId(budget.id);
     try {
-      const next = setBudgetStatus(budget.id, budget.status === "active" ? "inactive" : "active");
+      const next = await setBudgetStatus(budget.id, budget.status === "active" ? "inactive" : "active");
       refresh();
       notify(next.status === "active" ? `Anggaran "${next.name}" diaktifkan kembali.` : `Anggaran "${next.name}" dinonaktifkan.`);
     } catch (statusError) {

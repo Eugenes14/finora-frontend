@@ -104,7 +104,7 @@ export default function GoalsPage() {
     setGoalModalOpen(true);
   }
 
-  function handleGoalSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleGoalSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     const targetAmount = targetRaw ? Number(targetRaw) : 0;
@@ -120,10 +120,10 @@ export default function GoalsPage() {
     setSaving(true);
     try {
       if (editing) {
-        updateGoal(editing.id, payload);
+        await updateGoal(editing.id, payload);
         notify("Target tabungan berhasil diperbarui.");
       } else {
-        createGoal(payload);
+        await createGoal(payload);
         notify("Target tabungan baru berhasil dibuat.");
       }
       refresh();
@@ -141,7 +141,7 @@ export default function GoalsPage() {
     setProgressError("");
   }
 
-  function handleProgressSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleProgressSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!progressGoal) return;
     const amount = progressRaw ? Number(progressRaw) : 0;
@@ -151,7 +151,7 @@ export default function GoalsPage() {
     }
     setProgressSaving(true);
     try {
-      const updated = addGoalProgress(progressGoal.id, amount);
+      const updated = await addGoalProgress(progressGoal.id, amount);
       refresh();
       const pct = updated.targetAmount > 0 ? (updated.currentAmount / updated.targetAmount) * 100 : 0;
       notify(pct >= 100 ? `Target "${updated.name}" mencapai 100%.` : `Progres "${updated.name}" bertambah.`);
@@ -163,9 +163,9 @@ export default function GoalsPage() {
     }
   }
 
-  function markAchieved(goal: SavingsGoal) {
+  async function markAchieved(goal: SavingsGoal) {
     try {
-      setGoalStatus(goal.id, "achieved");
+      await setGoalStatus(goal.id, "achieved");
       refresh();
       notify(`Target "${goal.name}" ditandai tercapai.`);
     } catch (markError) {
@@ -173,11 +173,11 @@ export default function GoalsPage() {
     }
   }
 
-  function confirmCancel() {
+  async function confirmCancel() {
     if (!cancelGoal) return;
     setCancelling(true);
     try {
-      setGoalStatus(cancelGoal.id, "cancelled");
+      await setGoalStatus(cancelGoal.id, "cancelled");
       refresh();
       notify(`Target "${cancelGoal.name}" dipindahkan ke riwayat sebagai dibatalkan.`);
       setCancelGoal(null);

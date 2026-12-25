@@ -106,10 +106,10 @@ function ConnectAccountModal({ onClose }: { onClose: () => void }) {
     setError("");
     const name = displayName.trim();
     try {
-      const pending = beginConnection(providerId, name);
+      const pending = await beginConnection(providerId, name);
       setStep("syncing");
       await wait(950);
-      completeConnection(pending.id);
+      await completeConnection(pending.id);
       if (!mounted.current) return;
       refresh();
       notify(`${name} terhubung dan data awal berhasil disinkronkan.`);
@@ -128,9 +128,9 @@ function ConnectAccountModal({ onClose }: { onClose: () => void }) {
     setError("");
     const name = displayName.trim();
     try {
-      const pending = beginConnection(providerId, name);
+      const pending = await beginConnection(providerId, name);
       await wait(320);
-      failConnection(pending.id, reason);
+      await failConnection(pending.id, reason);
       if (!mounted.current) return;
       refresh();
       const messages: Record<typeof reason, string> = {
@@ -247,7 +247,7 @@ function ConnectAccountModal({ onClose }: { onClose: () => void }) {
               Finora meminta izin baca untuk akun <strong>{displayName.trim()}</strong>. Tidak ada akses untuk memindahkan dana.
             </p>
             <p className={styles.simNote}>
-              <Info size={13} /> Mode demo frontend: tidak ada koneksi nyata ke {provider.name}. Pilih hasil simulasi di bawah.
+              <Info size={13} /> Mode sandbox: tidak ada koneksi nyata ke {provider.name}. Pilih hasil otorisasi simulasi di bawah.
             </p>
           </div>
 
@@ -337,7 +337,7 @@ export default function AccountsPage() {
     setBusyId(accountId);
     try {
       await wait(650);
-      const { account, log } = syncAccount(accountId);
+      const { account, log } = await syncAccount(accountId);
       refresh();
       notify(`${account.displayName} tersinkron · ${log.recordsReceived} catatan diperiksa, ${log.recordsSkipped} duplikat dilewati.`);
     } catch (error) {
@@ -352,7 +352,7 @@ export default function AccountsPage() {
     setBusyId(accountId);
     try {
       await wait(800);
-      const account = completeConnection(accountId);
+      const account = await completeConnection(accountId);
       refresh();
       notify(`${account.displayName} terhubung dan sinkronisasi awal selesai.`);
     } catch (error) {
@@ -367,7 +367,7 @@ export default function AccountsPage() {
     setBusyId(accountId);
     try {
       await wait(750);
-      const account = reauthorizeAccount(accountId);
+      const account = await reauthorizeAccount(accountId);
       refresh();
       notify(`${account.displayName} terhubung kembali dan datanya disinkronkan.`);
     } catch (error) {
@@ -382,7 +382,7 @@ export default function AccountsPage() {
     setSyncingAll(true);
     try {
       await wait(700);
-      const result = syncAllAccounts();
+      const result = await syncAllAccounts();
       refresh();
       notify(result.synced > 0 ? `${result.synced} akun terhubung berhasil disinkronkan.` : "Tidak ada akun terhubung untuk disinkronkan.", result.synced > 0 ? "success" : "info");
     } catch (error) {
@@ -397,7 +397,7 @@ export default function AccountsPage() {
     setDisconnecting(true);
     try {
       await wait(450);
-      const account = disconnectAccount(targetAccount.id);
+      const account = await disconnectAccount(targetAccount.id);
       refresh();
       notify(`${account.displayName} diputuskan. Riwayat transaksi tetap tersimpan.`);
       setDisconnectTarget(null);
@@ -610,7 +610,7 @@ export default function AccountsPage() {
 
       <p className={styles.demoFoot}>
         <Info size={13} />
-        Mode demo frontend: koneksi provider disimulasikan di browser tanpa server backend, sehingga status, saldo, dan riwayat sinkronisasi tidak berasal dari bank atau e-wallet sungguhan.
+        Mode sandbox: koneksi provider disimulasikan di server Finora, sehingga status, saldo, dan riwayat sinkronisasi tersimpan di database dan belum berasal dari bank atau e-wallet sungguhan.
       </p>
 
       {connectOpen && <ConnectAccountModal onClose={() => setConnectOpen(false)} />}

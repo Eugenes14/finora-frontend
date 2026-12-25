@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={geistSans.variable}>
+    <html lang="id" className={geistSans.variable} data-scroll-behavior="smooth">
       <body>{children}</body>
     </html>
   );

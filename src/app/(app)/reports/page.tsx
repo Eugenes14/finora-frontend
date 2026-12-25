@@ -30,24 +30,35 @@ export default function ReportsPage() {
   const [helpOpen, setHelpOpen] = useState(false);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const list = ensureMonthlyReports();
-      setReports(list);
-      setSelectedId(list[0]?.id ?? null);
-      setLoaded(true);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const list = await ensureMonthlyReports();
+        if (cancelled) return;
+        setReports(list);
+        setSelectedId(list[0]?.id ?? null);
+      } catch (error) {
+        if (!cancelled) {
+          notify(error instanceof Error ? error.message : "Laporan belum berhasil dimuat.", "error");
+        }
+      } finally {
+        if (!cancelled) setLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [notify]);
 
   const selected = reports.find((report) => report.id === selectedId) ?? reports[0] ?? null;
   const currentKey = monthKey(new Date());
   const isCurrentMonth = selected ? monthKey(selected.periodStart) === currentKey : false;
 
-  function handleRefresh() {
+  async function handleRefresh() {
     if (!selected || busy) return;
     setBusy(true);
     try {
-      const updated = refreshReport(selected.id);
+      const updated = await refreshReport(selected.id);
       setReports((list) => list.map((report) => (report.id === updated.id ? updated : report)));
       notify("Laporan berhasil diperbarui dari data terbaru.");
     } catch (error) {

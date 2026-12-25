@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, CircleAlert, Info } from "lucide-react";
 import {
   CATEGORY_MAP,
@@ -12,6 +12,7 @@ import {
   formatSignedIDR,
   parseDateInput,
   type CategoryId,
+  type TransactionAudit,
   type TxType,
 } from "@/lib/finance";
 import { addManualTransaction, listTransactionAudits, updateTransaction } from "@/lib/store";
@@ -50,7 +51,7 @@ export function AddTransactionModal({ onClose }: { onClose: () => void }) {
     setError("");
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     const amount = amountRaw ? Number(amountRaw) : 0;
@@ -84,7 +85,7 @@ export function AddTransactionModal({ onClose }: { onClose: () => void }) {
     const occurredAt = occurredOn === todayValue ? new Date() : new Date(parsedDate.getFullYear(), parsedDate.getMonth(), parsedDate.getDate(), 12, 0, 0);
     setSubmitting(true);
     try {
-      addManualTransaction({
+      await addManualTransaction({
         type,
         amount,
         categoryId: type === "transfer" ? "transfer" : categoryId,
@@ -263,11 +264,26 @@ function auditValue(field: "category" | "description", value: string): string {
 export function TransactionDetailModal({ transactionId, onClose }: { transactionId: string; onClose: () => void }) {
   const { transactions, accounts, refresh, notify } = useFinora();
   const tx = transactions.find((candidate) => candidate.id === transactionId) ?? null;
-  const [audits, setAudits] = useState(() => listTransactionAudits(transactionId));
+  const [audits, setAudits] = useState<TransactionAudit[]>([]);
   const [description, setDescription] = useState(tx?.description ?? "");
   const [categoryId, setCategoryId] = useState<CategoryId>(tx?.categoryId ?? "food");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const loaded = await listTransactionAudits(transactionId);
+        if (!cancelled) setAudits(loaded);
+      } catch {
+        if (!cancelled) setAudits([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [transactionId]);
 
   const categories = useMemo(() => {
     if (tx?.type === "income") return INCOME_CATEGORIES;
@@ -285,16 +301,20 @@ export function TransactionDetailModal({ transactionId, onClose }: { transaction
   const typeBadge = tx.type === "income" ? ui.badgeSuccess : tx.type === "transfer" ? ui.badgeInfo : ui.badgeCoral;
   const dirty = description.trim() !== tx.description || categoryId !== tx.categoryId;
 
-  function handleSave(event: FormEvent<HTMLFormElement>) {
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!tx) return;
     setError("");
     setSaving(true);
     try {
-      updateTransaction(tx.id, { categoryId, description });
+      await updateTransaction(tx.id, { categoryId, description });
       refresh();
-      setAudits(listTransactionAudits(transactionId));
       setDescription(description.trim());
+      try {
+        setAudits(await listTransactionAudits(transactionId));
+      } catch {
+        // Jejak audit akan dimuat ulang saat modal dibuka kembali.
+      }
       notify("Koreksi transaksi tersimpan.");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Koreksi belum berhasil disimpan.");

@@ -35,15 +35,19 @@ export default function NotificationsPage() {
   const unreadCount = notifications.filter((item) => !item.readAt).length;
   const visible = filter === "unread" ? notifications.filter((item) => !item.readAt) : notifications;
 
-  function markOne(id: string) {
-    markNotificationRead(id);
-    refresh();
+  async function markOne(id: string) {
+    try {
+      await markNotificationRead(id);
+      refresh();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Notifikasi belum berhasil ditandai.", "error");
+    }
   }
 
-  function markAll() {
+  async function markAll() {
     if (unreadCount === 0) return;
     try {
-      markAllNotificationsRead();
+      await markAllNotificationsRead();
       refresh();
       notify("Semua notifikasi ditandai sudah dibaca.");
     } catch (error) {
@@ -134,11 +138,11 @@ export default function NotificationsPage() {
               return (
                 <li key={notification.id} className={`${styles.item} ${unread ? styles.itemUnread : ""}`}>
                   {notification.href ? (
-                    <Link href={notification.href} className={styles.itemLink} onClick={() => { if (unread) markOne(notification.id); }}>
+                    <Link href={notification.href} className={styles.itemLink} onClick={() => { if (unread) void markOne(notification.id); }}>
                       {content}
                     </Link>
                   ) : (
-                    <button type="button" className={styles.itemLink} onClick={() => { if (unread) markOne(notification.id); }}>
+                    <button type="button" className={styles.itemLink} onClick={() => { if (unread) void markOne(notification.id); }}>
                       {content}
                     </button>
                   )}
@@ -150,7 +154,7 @@ export default function NotificationsPage() {
       </section>
 
       <p className={styles.footNote}>
-        Notifikasi disimpan lokal di browser ini dan tidak dikirim berulang untuk pemicu serta periode yang sama (deduplikasi). Atur jenis notifikasi, H- pengingat tagihan, dan ringkasan berkala di halaman Pengaturan.
+        Notifikasi tersimpan di server Finora dan tidak dikirim berulang untuk pemicu serta periode yang sama (deduplikasi). Atur jenis notifikasi, H- pengingat tagihan, dan ringkasan berkala di halaman Pengaturan.
       </p>
     </div>
   );

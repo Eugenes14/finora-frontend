@@ -1,7 +1,7 @@
 # PRODUCT — Finora
 
 ## Ringkasan
-Finora adalah aplikasi manajemen keuangan personal berbahasa Indonesia yang menggabungkan saldo, transaksi, anggaran, target tabungan, tagihan berulang, analitik, laporan, dan notifikasi dalam satu dashboard. Implementasi repo ini adalah **frontend-only demo** berdasarkan `FSD-FINORA-001 v1.0`: seluruh data disimpan di `localStorage` browser dan integrasi provider disimulasikan.
+Finora adalah aplikasi manajemen keuangan personal berbahasa Indonesia yang menggabungkan saldo, transaksi, anggaran, target tabungan, tagihan berulang, analitik, laporan, dan notifikasi dalam satu dashboard. Frontend ini terintegrasi dengan backend `finora-backend` (NestJS + PostgreSQL) melalui API `/api/*` dan cookie sesi; integrasi provider bank/e-wallet masih berupa sandbox simulasi di server.
 
 ## Pengguna & Pekerjaan Utama
 - Pemilik data keuangan personal yang ingin melihat posisi keuangan, mengendalikan pengeluaran, mencapai target tabungan, dan tidak melewatkan tagihan.
@@ -19,8 +19,9 @@ Finora adalah aplikasi manajemen keuangan personal berbahasa Indonesia yang meng
 - **Tema & Preferensi:** mata uang IDR, zona waktu, tema terang/gelap, notifikasi, ringkasan berkala.
 
 ## Batasan & Keputusan
-- Tidak ada backend berjalan; semua mutasi data lokal dan tidak tersinkron antarperangkat.
-- Tidak ada perpindahan dana nyata, integrasi bank/e-wallet nyata, atau provider OAuth; alur provider disimulasikan dan diberi label mode demo.
+- Semua data (akun, transaksi, anggaran, target, tagihan, laporan, notifikasi, preferensi, sesi) disimpan di backend PostgreSQL dan diakses lewat API `finora-backend`; tidak ada penyimpanan localStorage untuk data finansial.
+- Backend harus berjalan di `http://localhost:4000` (atau `NEXT_PUBLIC_API_URL`) dengan `FRONTEND_ORIGIN=http://localhost:3000` dan kredensial `include` agar cookie sesi `HttpOnly` bekerja.
+- Tidak ada perpindahan dana nyata, integrasi bank/e-wallet nyata, atau provider OAuth; alur provider disimulasikan sebagai sandbox di server dan diberi label mode sandbox.
 - Mata uang tunggal IDR; transfer internal tidak dihitung sebagai pemasukan/pengeluaran.
 - Akun demo bawaan: `dev@developer.com` / `developer` dengan data contoh lengkap (akun, transaksi, anggaran, target, tagihan, notifikasi).
 - Semua persentase kategori dibulatkan dengan metode sisa terbesar agar berjumlah 100%; progres target dibatasi 100% pada tampilan.

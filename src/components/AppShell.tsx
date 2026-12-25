@@ -95,7 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className={styles.sideBottom}>
           <div className={styles.demoNote}>
             <span className={styles.demoDot} />
-            Mode demo · data tersimpan lokal
+            Tersinkron dengan server Finora
           </div>
           <div className={styles.userCard}>
             <Link href="/settings" className={styles.userIdentity} title="Buka pengaturan akun">

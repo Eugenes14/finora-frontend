@@ -18,14 +18,23 @@ export default function LoginPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (getCurrentUser()) {
-        router.replace("/");
-        return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const user = await getCurrentUser();
+        if (cancelled) return;
+        if (user) {
+          router.replace("/");
+          return;
+        }
+      } catch {
+        // Tampilkan form masuk; error koneksi akan muncul saat pengguna mencoba masuk.
       }
-      setChecking(false);
-    });
-    return () => cancelAnimationFrame(frame);
+      if (!cancelled) setChecking(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -35,13 +44,13 @@ export default function LoginPage() {
     const formData = new FormData(event.currentTarget);
     try {
       if (mode === "register") {
-        registerUser({
+        await registerUser({
           displayName: String(formData.get("displayName") ?? ""),
           email: String(formData.get("email") ?? ""),
           password: String(formData.get("password") ?? ""),
         });
       } else {
-        loginUser({
+        await loginUser({
           email: String(formData.get("email") ?? ""),
           password: String(formData.get("password") ?? ""),
         });
@@ -185,7 +194,7 @@ export default function LoginPage() {
           </p>
           <div className={styles.trustLine}>
             <ShieldCheck size={16} />
-            <span>Mode demo frontend: akun dan data contoh tersimpan di browser ini, tanpa server backend.</span>
+            <span>Terhubung ke API Finora: akun dan data tersimpan aman di server.</span>
           </div>
           <div className={styles.divider}>
             <span>ATAU LANJUTKAN DENGAN</span>

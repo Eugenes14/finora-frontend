@@ -83,23 +83,44 @@ export default function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setSessions(listSessions());
-      setEvents(listAuditEvents());
-    });
-    return () => cancelAnimationFrame(frame);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [loadedSessions, loadedEvents] = await Promise.all([
+          listSessions(),
+          listAuditEvents(),
+        ]);
+        if (cancelled) return;
+        setSessions(loadedSessions);
+        setEvents(loadedEvents);
+      } catch {
+        // Daftar sesi & aktivitas akan dimuat ulang saat aksi keamanan berikutnya.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  async function refreshSecurity() {
+    const [loadedSessions, loadedEvents] = await Promise.all([
+      listSessions(),
+      listAuditEvents(),
+    ]);
+    setSessions(loadedSessions);
+    setEvents(loadedEvents);
+  }
 
   const initial = user.displayName.trim().slice(0, 1).toUpperCase() || "F";
   const now = new Date();
 
-  function handleProfile(event: FormEvent<HTMLFormElement>) {
+  async function handleProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProfileError("");
     setProfileSuccess("");
     setProfileSaving(true);
     try {
-      const updated = updateProfile(displayName);
+      const updated = await updateProfile(displayName);
       setDisplayName(updated.displayName);
       refresh();
       setProfileSuccess("Profil berhasil diperbarui.");
@@ -111,17 +132,16 @@ export default function SettingsPage() {
     }
   }
 
-  function handlePassword(event: FormEvent<HTMLFormElement>) {
+  async function handlePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPasswordError("");
     setPasswordSuccess("");
     setPasswordSaving(true);
     try {
-      updatePassword(currentPassword, newPassword);
+      await updatePassword(currentPassword, newPassword);
       setCurrentPassword("");
       setNewPassword("");
-      setSessions(listSessions());
-      setEvents(listAuditEvents());
+      await refreshSecurity();
       refresh();
       setPasswordSuccess("Kata sandi diperbarui. Sesi lain telah dikeluarkan.");
       notify("Kata sandi diperbarui.");
@@ -132,13 +152,13 @@ export default function SettingsPage() {
     }
   }
 
-  function handlePreferences(event: FormEvent<HTMLFormElement>) {
+  async function handlePreferences(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPrefError("");
     setPrefSuccess("");
     setPrefSaving(true);
     try {
-      updatePreferences({
+      await updatePreferences({
         timezone,
         theme,
         notifyBudget,
@@ -162,10 +182,9 @@ export default function SettingsPage() {
     if (cloudBusy) return;
     setCloudBusy(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 550));
-      syncCloudNow();
+      await syncCloudNow();
       refresh();
-      notify("Data berhasil disimpan dan disinkronkan secara lokal.");
+      notify("Data berhasil disinkronkan ke server Finora.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "Sinkronisasi belum berhasil.", "error");
     } finally {
@@ -173,9 +192,9 @@ export default function SettingsPage() {
     }
   }
 
-  function handleExport() {
+  async function handleExport() {
     try {
-      const json = exportUserData();
+      const json = await exportUserData();
       const blob = new Blob([json], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -196,14 +215,13 @@ export default function SettingsPage() {
     setSecurityError("");
     setRevokingId(session.id);
     try {
-      const { currentRevoked } = revokeSession(session.id);
+      const { currentRevoked } = await revokeSession(session.id);
       if (currentRevoked) {
         notify("Sesi ini diakhiri. Silakan masuk kembali.", "info");
         signOut();
         return;
       }
-      setSessions(listSessions());
-      setEvents(listAuditEvents());
+      await refreshSecurity();
       notify("Sesi berhasil dicabut.");
     } catch (error) {
       setSecurityError(error instanceof Error ? error.message : "Sesi belum berhasil dicabut.");
@@ -216,10 +234,9 @@ export default function SettingsPage() {
     if (resetting) return;
     setResetting(true);
     try {
-      reseedDemoData();
+      await reseedDemoData();
       refresh();
-      setSessions(listSessions());
-      setEvents(listAuditEvents());
+      await refreshSecurity();
       setResetOpen(false);
       notify("Data demo dikembalikan ke contoh awal.");
     } catch (error) {
@@ -233,7 +250,7 @@ export default function SettingsPage() {
     if (deleting) return;
     setDeleting(true);
     try {
-      deleteUserAccount();
+      await deleteUserAccount();
       setDeleteOpen(false);
       notify("Akun dan seluruh datanya telah dihapus.", "info");
       signOut();
@@ -252,7 +269,7 @@ export default function SettingsPage() {
           <h1 className={ui.pageTitle}>
             Pengaturan <em>akun.</em>
           </h1>
-          <p className={ui.pageSub}>Kelola profil, keamanan, sesi aktif, preferensi tampilan dan notifikasi, cloud sync simulasi, serta data pribadimu.</p>
+          <p className={ui.pageSub}>Kelola profil, keamanan, sesi aktif, preferensi tampilan dan notifikasi, sinkronisasi server, serta data pribadimu.</p>
         </div>
         <div className={ui.pageActions}>
           <button type="button" className={`${ui.button} ${ui.secondary}`} onClick={signOut}>
@@ -576,7 +593,7 @@ export default function SettingsPage() {
             </div>
             <div className={styles.cloudStatus}>
               <span>Penyimpanan</span>
-              <strong>Browser ini (localStorage)</strong>
+              <strong>Server Finora (PostgreSQL)</strong>
               <span>Terakhir disinkronkan</span>
               <strong>{preferences.lastCloudSyncAt ? `${formatRelativeTime(preferences.lastCloudSyncAt, now)} · ${formatDateTime(preferences.lastCloudSyncAt)}` : "Belum disinkronkan"}</strong>
             </div>
@@ -584,7 +601,7 @@ export default function SettingsPage() {
               {cloudBusy ? <Spinner size={13} /> : <Cloud size={13} />}
               {cloudBusy ? "Menyinkronkan..." : "Sinkronkan sekarang"}
             </button>
-            <p className={styles.demoFootnote}>Mode demo frontend: data disimpan lokal di browser ini. Sinkronisasi antarperangkat memerlukan backend terpusat dan belum berjalan di repo ini.</p>
+            <p className={styles.demoFootnote}>Data tersimpan di server Finora dan dapat diakses kembali setelah masuk dari perangkat lain.</p>
           </section>
 
           <section className={`${ui.panel} ${ui.panelPad}`} aria-labelledby="privacy-title">
@@ -615,7 +632,7 @@ export default function SettingsPage() {
                 Hapus akun &amp; data
               </button>
             </div>
-            <p className={styles.demoFootnote}>Data disimpan di browser sampai kamu menghapus akun atau membersihkan localStorage. Ekspor mencakup profil, akun, transaksi, perencanaan, laporan, notifikasi, dan preferensi.</p>
+            <p className={styles.demoFootnote}>Data tersimpan di server sampai kamu menghapus akun. Ekspor mencakup profil, akun, transaksi, perencanaan, laporan, notifikasi, dan preferensi.</p>
           </section>
 
           <section className={`${ui.panel} ${ui.panelPad}`} aria-labelledby="activity-title">
@@ -649,7 +666,7 @@ export default function SettingsPage() {
             <h2 className={ui.panelTitle} id="demo-title">
               Data demo
             </h2>
-            <p className={ui.panelSub}>Akun, transaksi contoh, perencanaan, laporan, dan sesi disimpan di localStorage browser ini (mode demo frontend tanpa server).</p>
+            <p className={ui.panelSub}>Akun, transaksi contoh, perencanaan, laporan, dan sesi tersimpan di server Finora.</p>
             <button type="button" className={`${ui.button} ${ui.secondary} ${ui.small} ${styles.resetButton}`} onClick={() => setResetOpen(true)}>
               <RotateCcw size={13} />
               Atur ulang data demo
@@ -689,7 +706,7 @@ export default function SettingsPage() {
           size="sm"
         >
           <p className={styles.confirmText}>
-            Profil, akun terhubung, transaksi, anggaran, target, tagihan, laporan, notifikasi, preferensi, dan sesi milik <strong>{user.email}</strong> akan dihapus dari browser ini. Kamu akan keluar dan tidak bisa masuk kembali dengan akun ini.
+            Profil, akun terhubung, transaksi, anggaran, target, tagihan, laporan, notifikasi, preferensi, dan sesi milik <strong>{user.email}</strong> akan dihapus permanen dari server Finora. Kamu akan keluar dan tidak bisa masuk kembali dengan akun ini.
           </p>
           <div className={ui.modalActions}>
             <button type="button" className={`${ui.button} ${ui.secondary}`} onClick={() => setDeleteOpen(false)} disabled={deleting}>

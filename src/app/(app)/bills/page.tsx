@@ -114,7 +114,7 @@ export default function BillsPage() {
     setBillModalOpen(true);
   }
 
-  function handleBillSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleBillSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     const amount = amountRaw ? Number(amountRaw) : 0;
@@ -142,10 +142,10 @@ export default function BillsPage() {
     setSaving(true);
     try {
       if (editing) {
-        updateBill(editing.id, payload);
+        await updateBill(editing.id, payload);
         notify("Tagihan berulang berhasil diperbarui.");
       } else {
-        createBill(payload);
+        await createBill(payload);
         notify("Tagihan berulang baru berhasil ditambahkan.");
       }
       refresh();
@@ -165,13 +165,13 @@ export default function BillsPage() {
     setPayError("");
   }
 
-  function handlePaySubmit(event: FormEvent<HTMLFormElement>) {
+  async function handlePaySubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!payTarget) return;
     setPayError("");
     setPaying(true);
     try {
-      const result = markBillPaid(payTarget.id, { paidOn: payDate, createTransaction: payCreate, accountId: payCreate ? payAccountId || null : null });
+      const result = await markBillPaid(payTarget.id, { paidOn: payDate, createTransaction: payCreate, accountId: payCreate ? payAccountId || null : null });
       refresh();
       notify(`Tagihan "${result.bill.name}" ditandai dibayar. Jatuh tempo berikutnya ${formatDateLong(result.bill.nextDueAt)}.`);
       setPayTarget(null);
@@ -182,9 +182,9 @@ export default function BillsPage() {
     }
   }
 
-  function handleSkip(bill: RecurringBill) {
+  async function handleSkip(bill: RecurringBill) {
     try {
-      const updated = skipBillPeriod(bill.id);
+      const updated = await skipBillPeriod(bill.id);
       refresh();
       notify(`Satu periode "${updated.name}" dilewati. Jatuh tempo berikutnya ${formatDateLong(updated.nextDueAt)}.`, "info");
     } catch (skipError) {
@@ -192,9 +192,9 @@ export default function BillsPage() {
     }
   }
 
-  function handleStatus(bill: RecurringBill, status: "inactive" | "archived" | "active") {
+  async function handleStatus(bill: RecurringBill, status: "inactive" | "archived" | "active") {
     try {
-      setBillStatus(bill.id, status);
+      await setBillStatus(bill.id, status);
       refresh();
       const messages = {
         inactive: `Tagihan "${bill.name}" dinonaktifkan dan tidak memicu pengingat.`,
